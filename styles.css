@@ -1,0 +1,364 @@
+/* Jen's Advent of Love - all styling lives here. */
+
+:root {
+  --night-1: #1d1233;
+  --night-2: #3a1c4d;
+  --night-3: #5c2a5e;
+  --cream: #fff6e8;
+  --cream-deep: #f6e3c8;
+  --rose: #e8788f;
+  --rose-deep: #c24566;
+  --gold: #f2c879;
+  --ink: #3b2431;
+  --ink-soft: #6b4a58;
+  --door-open-1: #f08aa0;
+  --door-open-2: #c94a6d;
+  --door-locked-1: #3b2a55;
+  --door-locked-2: #2a1d40;
+  --font-script: "Dancing Script", "Brush Script MT", cursive;
+  --font-body: "Lora", Georgia, "Times New Roman", serif;
+  --scrim: rgba(255, 246, 232, 0.86);
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--cream);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  background-color: var(--night-1);
+  background-image:
+    radial-gradient(1200px 700px at 15% -10%, var(--night-3) 0%, transparent 60%),
+    radial-gradient(900px 600px at 100% 0%, #4b2155 0%, transparent 55%),
+    linear-gradient(180deg, var(--night-2) 0%, var(--night-1) 100%);
+  background-attachment: fixed;
+  overflow-x: hidden;
+}
+
+/* ---------- Header ---------- */
+.top {
+  text-align: center;
+  padding: 40px 16px 8px;
+  position: relative;
+  z-index: 1;
+}
+.top-small {
+  margin: 0;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  color: var(--gold);
+}
+.top h1 {
+  margin: 6px 0 8px;
+  font-family: var(--font-script);
+  font-weight: 700;
+  font-size: clamp(2.4rem, 8vw, 4.2rem);
+  line-height: 1.1;
+  color: var(--cream);
+  text-shadow: 0 2px 24px rgba(232, 120, 143, 0.5);
+}
+.top-note {
+  margin: 0 auto;
+  max-width: 34rem;
+  color: #e9d5e0;
+}
+.top-count {
+  margin: 10px 0 0;
+  font-size: 0.95rem;
+  color: var(--gold);
+  min-height: 1.4em;
+}
+
+/* ---------- Door grid ---------- */
+main {
+  position: relative;
+  z-index: 1;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 20px 16px 32px;
+}
+.doors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+@media (min-width: 640px) {
+  .doors { grid-template-columns: repeat(6, 1fr); gap: 16px; }
+}
+
+.door {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px 14px 8px 8px;
+  padding: 0;
+  cursor: pointer;
+  color: var(--cream);
+  font-family: var(--font-body);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  background: linear-gradient(160deg, var(--door-locked-1), var(--door-locked-2));
+}
+.door-number {
+  font-family: var(--font-script);
+  font-weight: 700;
+  font-size: clamp(1.9rem, 6vw, 2.6rem);
+  line-height: 1;
+}
+.door-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: #cdb8d6;
+  padding: 0 4px;
+  text-align: center;
+}
+.door-icon { font-size: 1.1rem; line-height: 1; }
+
+.door.is-locked { opacity: 0.8; }
+.door.is-locked:hover { transform: translateY(-1px); }
+
+.door.is-open {
+  background: linear-gradient(160deg, var(--door-open-1), var(--door-open-2));
+  border-color: rgba(255, 224, 160, 0.7);
+  box-shadow: 0 0 0 0 rgba(242, 200, 121, 0.5), 0 8px 22px rgba(201, 74, 109, 0.35);
+  animation: glow 2.8s ease-in-out infinite;
+}
+.door.is-open .door-label { color: #fff0e6; }
+.door.is-open:hover { transform: translateY(-3px) scale(1.03); }
+.door.is-open.is-read { animation: none; filter: saturate(0.85); }
+
+.door:focus-visible,
+.letter-close:focus-visible,
+.letter-nav button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.door.shake { animation: shake 0.45s ease; }
+
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(242, 200, 121, 0.45), 0 8px 22px rgba(201, 74, 109, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(242, 200, 121, 0), 0 8px 26px rgba(201, 74, 109, 0.5); }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translate(-50%, 20px);
+  background: var(--cream);
+  color: var(--ink);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 20;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+  margin: 0;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- Footer ---------- */
+.bottom {
+  text-align: center;
+  padding: 8px 16px 40px;
+  color: #cdb8d6;
+  font-size: 0.9rem;
+  position: relative;
+  z-index: 1;
+}
+.bottom p { margin: 0; }
+
+/* ---------- Letter dialog ---------- */
+.letter-dialog {
+  border: none;
+  padding: 0;
+  background: transparent;
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  color: var(--ink);
+  overflow: visible;
+}
+.letter-dialog::backdrop {
+  background: rgba(20, 8, 32, 0.78);
+  backdrop-filter: blur(3px);
+}
+.letter-dialog[open] { animation: unfold 0.35s ease; }
+@keyframes unfold {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Photo layer: set via the --letter-bg variable from app.js when an image exists. */
+.letter-photo {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  background-color: var(--cream);
+  background-image: var(--letter-bg, linear-gradient(160deg, var(--cream), var(--cream-deep)));
+  background-size: cover;
+  background-position: center;
+}
+
+.letter-paper {
+  position: relative;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  border-radius: 18px;
+  padding: 34px 28px 26px;
+  background: var(--scrim);
+  border: 1px solid rgba(194, 69, 102, 0.25);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+@media (min-width: 640px) {
+  .letter-paper { padding: 44px 48px 30px; }
+}
+
+/* When a photo is behind the letter, let more of it show but keep the words readable. */
+.letter-paper.has-photo {
+  background: rgba(255, 246, 232, 0.68);
+}
+.letter-paper.has-photo .letter-body,
+.letter-paper.has-photo .letter-poem,
+.letter-paper.has-photo .letter-quote,
+.letter-paper.has-photo .letter-hello,
+.letter-paper.has-photo .letter-signoff {
+  text-shadow: 0 0 8px rgba(255, 246, 232, 0.95), 0 0 3px rgba(255, 246, 232, 0.95);
+}
+
+.letter-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(194, 69, 102, 0.12);
+  color: var(--rose-deep);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.letter-close:hover { background: rgba(194, 69, 102, 0.22); }
+
+.letter-day {
+  margin: 0;
+  text-align: center;
+  font-size: 0.78rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--rose-deep);
+}
+.letter-title {
+  margin: 4px 0 14px;
+  text-align: center;
+  font-family: var(--font-script);
+  font-size: clamp(1.9rem, 6vw, 2.5rem);
+  line-height: 1.15;
+  color: var(--rose-deep);
+}
+.letter-quote {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  text-align: center;
+  font-style: italic;
+  font-size: 1.05rem;
+  color: var(--ink-soft);
+  border-top: 1px solid rgba(194, 69, 102, 0.3);
+  border-bottom: 1px solid rgba(194, 69, 102, 0.3);
+}
+.letter-hello {
+  margin: 0 0 10px;
+  font-family: var(--font-script);
+  font-size: 1.6rem;
+  color: var(--rose-deep);
+}
+.letter-body p { margin: 0 0 12px; }
+.letter-poem {
+  margin: 18px 0;
+  padding: 10px 0 10px 16px;
+  border-left: 3px solid var(--rose);
+  font-style: italic;
+  color: var(--ink-soft);
+}
+.letter-poem p { margin: 0; }
+.letter-signoff {
+  margin: 18px 0 0;
+  text-align: right;
+  font-family: var(--font-script);
+  font-size: 1.5rem;
+  color: var(--rose-deep);
+  white-space: pre-line;
+}
+.letter-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(194, 69, 102, 0.35);
+}
+.letter-nav button {
+  border: 1px solid rgba(194, 69, 102, 0.4);
+  background: transparent;
+  color: var(--rose-deep);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.letter-nav button:hover:not(:disabled) { background: rgba(194, 69, 102, 0.1); }
+.letter-nav button:disabled { opacity: 0.35; cursor: default; }
+
+/* ---------- Falling snow (CSS only; dots are placed by app.js) ---------- */
+.snow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.flake {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  animation: fall linear infinite;
+}
+@keyframes fall {
+  to { transform: translateY(105vh) translateX(30px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flake { display: none; }
+  .door.is-open, .door.shake { animation: none; }
+  .letter-dialog[open] { animation: none; }
+  .door, .toast { transition: none; }
+}
