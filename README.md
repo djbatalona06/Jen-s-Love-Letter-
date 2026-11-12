@@ -1,5 +1,7 @@
 # Our Book
 
+> Also in this repo: **[Advent of Love](advent/README.md)**, a 24-door holiday calendar of love letters. Open `advent/index.html`.
+
 One file, `index.html`. Letters that stay sealed until a date, a place or a goal;
 a dot map of the places we've been and a countries checklist; a bucket list with a
 date roulette; achievements and goals.
