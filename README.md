@@ -2,6 +2,17 @@
 
 > Also in this repo: **[Advent of Love](advent/README.md)**, a 24-door holiday calendar of love letters. Open `advent/index.html`.
 
+## Live site
+
+| Site | Address |
+|---|---|
+| Our Book | https://djbatalona06.github.io/Jen-s-Love-Letter-/ |
+| Advent of Love | https://djbatalona06.github.io/Jen-s-Love-Letter-/advent/ |
+
+These run on GitHub Pages from the `main` branch. Pages must be turned on once:
+repo **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `/ (root)`**.
+Until that is switched on, both links show a "There isn't a GitHub Pages site here" page.
+
 One file, `index.html`. Letters that stay sealed until a date, a place or a goal;
 a dot map of the places we've been and a countries checklist; a bucket list with a
 date roulette; achievements and goals.

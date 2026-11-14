@@ -6,6 +6,14 @@ A holiday advent calendar made of 24 little doors. Each door hides a love letter
 - Locked doors show no letter words at all. Tapping one just gives a gentle "come back on December N" note.
 - Any letter can have a photo behind its words. See `images/README.md`.
 
+## Live site
+
+https://djbatalona06.github.io/Jen-s-Love-Letter-/advent/
+
+This is served by GitHub Pages from the `main` branch. Pages must be turned on once:
+repo **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `/ (root)`**.
+Until then the link shows a GitHub "site not found" page.
+
 ## Try it
 
 No install needed. Either open `index.html` in a browser, or run a tiny server:
@@ -14,7 +22,7 @@ No install needed. Either open `index.html` in a browser, or run a tiny server:
 python3 -m http.server 8000
 ```
 
-then visit http://localhost:8000.
+then visit http://localhost:8000. Run it from inside the `advent` folder so the calendar's `index.html` is the page that loads.
 
 ## Test the lock (only works on your own computer)
 
