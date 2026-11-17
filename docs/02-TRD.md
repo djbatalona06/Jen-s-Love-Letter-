@@ -2,7 +2,7 @@
 
 - **Stack:** plain HTML, CSS and JavaScript (ES modules). No framework, no bundler, no npm packages.
 - **Fonts:** Lora and Nunito from Google Fonts (both open licence). Everything else is local.
-- **Hosting:** Cloudflare Pages, static, output folder `site` (`wrangler.toml`). Private GitHub repo.
+- **Hosting:** Cloudflare Workers with static assets (no server code), serving the `site` folder as set in `wrangler.toml`. Private GitHub repo.
 - **Crypto:** Web Crypto API only. PBKDF2-SHA256 (250,000 rounds) turns a PIN into an AES-GCM key. HMAC-SHA256 makes the rotating PIN.
 - **Storage:** IndexedDB (localStorage fallback) for the book; sessionStorage only to hand the admin key from `admin.html` to `index.html`.
 - **Time:** every device agrees on "today" using the time zone in `site/js/config.js` (New York).

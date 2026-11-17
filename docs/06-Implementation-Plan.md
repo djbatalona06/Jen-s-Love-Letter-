@@ -8,8 +8,8 @@
 | 4 | Admin page: first run, login, daily PIN, seal, change PIN (`admin.html`, `admin.js`) | done |
 | 5 | Letters you write (`composer.js`), map, bucket, Us (`places.js`, `bucket.js`, `us.js`) | done |
 | 6 | Browser tests (`tools/e2e.mjs`) and phone check at 390px | done |
-| 7 | Old sites removed, README and docs rewritten, Cloudflare Pages config | done |
-| 8 | Make the repo private, choose the admin PIN, seal the 24 letters, connect Cloudflare Pages | you (see README) |
+| 7 | Old sites removed, README and docs rewritten, Cloudflare config | done |
+| 8 | Make the repo private, choose the admin PIN, seal the 24 letters, connect Cloudflare | you (see README) |
 
 ## Later ideas
 - A second reader PIN for a different person.

@@ -1,6 +1,7 @@
-# Cloudflare Pages: this site is plain static files. No server code, no database.
+# Cloudflare Workers with static assets: the site is plain files in ./site.
+# No server code, no database. The name must match the project name in Cloudflare.
 name = "jen-s-love-letter"
 compatibility_date = "2026-11-16"
 
-[assests]
+[assets]
 directory = "./site"
