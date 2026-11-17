@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Our Book</title>
+  <meta name="description" content="A little collection of us.">
+  <meta name="robots" content="noindex">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <div>
+        <strong class="brand">Our Book.</strong>
+        <div class="tagline">A little collection of us.</div>
+      </div>
+      <div class="save">
+        <span id="saveStatus" class="status" role="status">Saved to the cloud</span>
+        <button id="saveBtn" class="btn" type="button">Save our book</button>
+      </div>
+    </div>
+    <nav class="tabs wrap" aria-label="Sections">
+      <button class="tab" data-tab="letters" type="button">Letters</button>
+      <button class="tab" data-tab="map" type="button">Map</button>
+      <button class="tab" data-tab="bucket" type="button">Bucket</button>
+    </nav>
+  </header>
+
+  <div id="notice" class="notice wrap" hidden></div>
+
+  <main class="wrap">
+    <!-- LETTERS -->
+    <section id="tab-letters" class="panel">
+      <div class="hero">
+        <p class="eyebrow">JUST FOR THE TWO OF US</p>
+        <h1>Twenty-four little reasons to smile.</h1>
+        <p class="sub">A letter a day. A little more us, every December.</p>
+        <p class="duo">you + me</p>
+        <p class="love"><strong>A little love, waiting to be opened.</strong></p>
+        <p class="note">Originally written for December 2026. Ready whenever you are.</p>
+      </div>
+
+      <div class="progress">
+        <span id="counter" class="counter">0 / 24 opened</span>
+        <div class="chips" role="group" aria-label="Filter letters">
+          <button class="chip" data-filter="all" aria-pressed="true" type="button">All letters</button>
+          <button class="chip" data-filter="ready" aria-pressed="false" type="button">Ready to open</button>
+        </div>
+      </div>
+
+      <p class="label">THE ADVENT COLLECTION · 01—24</p>
+      <div id="grid" class="grid"></div>
+
+      <div class="archive">
+        <h2>Our little archive</h2>
+        <p id="archiveCount" class="archive-count">0 letters to return to</p>
+        <p>Your opened letters will live here. A little lovelier with every page.</p>
+        <div id="archiveList" class="archive-list"></div>
+        <p class="foot">Made of little moments.</p>
+        <p class="foot caps">YOURS. MINE. OURS.</p>
+        <p class="foot">24 little letters are ready for you.</p>
+      </div>
+    </section>
+
+    <!-- MAP -->
+    <section id="tab-map" class="panel" hidden>
+      <h2 class="page-h">Our map</h2>
+      <div id="mapGate" class="card gate" hidden>
+        <p id="gateText"></p>
+        <div class="row">
+          <button id="makePin" class="btn" type="button">Make our pin</button>
+        </div>
+        <form id="joinForm" class="row" autocomplete="off">
+          <label for="joinPin">Have a pin?</label>
+          <input id="joinPin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="0000" required>
+          <button class="btn" type="submit">Join</button>
+        </form>
+        <p id="gateMsg" class="msg" role="alert"></p>
+      </div>
+
+      <div id="mapBody" hidden>
+        <div class="card pinbox">
+          <span>Our pin: <strong id="pinValue" class="pin">----</strong></span>
+          <button id="newPin" class="btn small" type="button">Make a new pin</button>
+        </div>
+        <div class="toolbar">
+          <label>Color <input id="shapeColor" type="color" value="#7C9970"></label>
+          <label>Name <input id="shapeLabel" maxlength="60" placeholder="e.g. Our first date"></label>
+          <button id="drawBtn" class="btn" type="button">Draw outline</button>
+          <button id="finishBtn" class="btn" type="button" hidden>Finish</button>
+          <button id="cancelBtn" class="btn" type="button" hidden>Cancel</button>
+        </div>
+        <p id="drawHint" class="msg" hidden>Tap the map to drop corners, then press Finish.</p>
+        <div id="map" class="map" aria-label="Map"></div>
+        <ul id="shapeList" class="plain"></ul>
+        <p id="mapMsg" class="msg" role="alert"></p>
+      </div>
+    </section>
+
+    <!-- BUCKET -->
+    <section id="tab-bucket" class="panel" hidden>
+      <h2 class="page-h">Our bucket</h2>
+      <div class="chips" role="group" aria-label="Filter bucket">
+        <button class="chip" data-cat="all" aria-pressed="true" type="button">All</button>
+        <button class="chip c-ideas" data-cat="ideas" aria-pressed="false" type="button">Ideas</button>
+        <button class="chip c-places" data-cat="places" aria-pressed="false" type="button">Places</button>
+        <button class="chip c-dates" data-cat="dates" aria-pressed="false" type="button">Dates</button>
+        <button class="chip c-goals" data-cat="goals" aria-pressed="false" type="button">Goals</button>
+      </div>
+      <form id="bucketForm" class="card form" autocomplete="off">
+        <input id="bTitle" maxlength="120" placeholder="What do we want to do?" required aria-label="Title">
+        <input id="bNote" maxlength="500" placeholder="A note (optional)" aria-label="Note">
+        <select id="bCat" aria-label="Category">
+          <option value="ideas">Ideas</option>
+          <option value="places">Places</option>
+          <option value="dates">Dates</option>
+          <option value="goals">Goals</option>
+        </select>
+        <button id="bSubmit" class="btn" type="submit">Add</button>
+        <button id="bCancel" class="btn" type="button" hidden>Cancel</button>
+      </form>
+      <p id="bucketMsg" class="msg" role="alert"></p>
+      <ul id="bucketList" class="plain"></ul>
+    </section>
+  </main>
+
+  <dialog id="letterDialog" class="letter">
+    <p id="letterDate" class="meta"></p>
+    <h2 id="letterTitle"></h2>
+    <p id="letterBody" class="letter-body"></p>
+    <form method="dialog"><button class="btn" autofocus>Close</button></form>
+  </dialog>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
