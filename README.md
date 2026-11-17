@@ -1,60 +1,39 @@
 # Our Book
 
-> Also in this repo: **[Advent of Love](advent/README.md)**, a 24-door holiday calendar of love letters. Open `advent/index.html`.
+One small website for two people: 24 advent love letters, letters you write yourselves, a map, a bucket list and goals. Letters open only with a 4-digit PIN that changes every day.
 
-## Live site
+Plain files, no build step, no server. Open `site/index.html` through any static server.
 
-| Site | Address |
-|---|---|
-| Our Book | https://djbatalona06.github.io/Jen-s-Love-Letter-/ |
-| Advent of Love | https://djbatalona06.github.io/Jen-s-Love-Letter-/advent/ |
+## How the locks work (in plain words)
 
-These run on GitHub Pages from the `main` branch. Pages must be turned on once:
-repo **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `/ (root)`**.
-Until that is switched on, both links show a "There isn't a GitHub Pages site here" page.
+- **Rotating PIN.** A new 4-digit PIN every day (midnight, New York time). Only the admin can see it.
+- **Admin PIN.** Your own personal PIN (4 to 8 digits, 6+ is safer). You choose it the first time you open `site/admin.html`. It is never written in the repo.
+- **Date lock.** Letter N also waits for December N.
+- **Sealed letters.** The words are encrypted. The public files hold only scrambled text, so reading the page source shows nothing.
 
-One file, `index.html`. Letters that stay sealed until a date, a place or a goal;
-a dot map of the places we've been and a countries checklist; a bucket list with a
-date roulette; achievements and goals.
+## Set it up (once)
 
-It works offline. There is no build step and no server.
+1. Make this GitHub repository **private**.
+2. On your computer, in the repo folder: `node tools/export-plain.mjs` (this makes `private/letters-plain.json`, which Git ignores).
+3. Serve the site (`npx serve site`), open `/admin.html`, choose your admin PIN, pick `private/letters-plain.json`, press **Seal letters**.
+4. Download the two files it offers and put them in `site/data/` (`letters.sealed.json` and `vault.json`). Commit and push.
+5. In Cloudflare Pages, connect the repo. Build command: none. Output folder: `site`.
 
-## Open it
+Each day: open `/admin.html`, log in, read today's PIN, send it to her.
 
-- On a phone or laptop, open `index.html` in Safari or Chrome.
-- Passphrase-locked letters need the page opened over **https** or **localhost**,
-  because they use the browser's encryption API. The rest works from a plain file.
+## Keep going
 
-## What's in it
-
-| Tab | What it does |
-|---|---|
-| Letters | Write a letter with text and up to 8 photos. Choose when it opens: a date, a place (she taps "I'm here" within a radius), a goal being ticked, or any time. Optionally lock it with a passphrase. Ready letters open with an envelope. Opened letters move to the archive. |
-| Map | Tap the map to pin a place, or "Pin where I am." Pins can have a note and a photo. A countries tab ticks off the 195 countries. |
-| Bucket | Date ideas, trips, countries and other ideas. "Spin the date roulette" picks one at random. |
-| Us | Goals, achievements (derived from the book, never stored), Save / Open a book, and unlock alerts. |
+The sealed file covers 730 days of PINs. The admin page warns you 60 days before they run out; then seal again (step 3 and 4).
 
 ## Honest limits
 
-- **Date and place rules are courtesy, not locks.** The page code holds the letter,
-  so anyone who reads the source can see it. For a letter that must stay sealed,
-  lock it with a passphrase. The text and photos are then encrypted (PBKDF2 +
-  AES-GCM) and the passphrase is the real gate. Give her the passphrase on the day.
-- **Sharing is by file.** "Save our book" downloads `our-book.json`. Send it to the
-  other phone and use "Open a book." Imports merge by id, and the newer edit wins.
-- **Deletes do not travel.** Deleting a letter, pin or idea on one phone is not
-  removed on the other until that phone's file is merged again.
-- **No background push.** Unlock alerts only fire while the app is open. True push
-  needs a server; HeartBeat's Worker already does VAPID push and could serve this.
-- **The map is a dot map.** It has no coastlines and no tiles, so it works offline.
-  It does not need the internet.
-- Storage is IndexedDB on the device, with localStorage as a fallback. Clearing the
-  browser's site data erases the book, so save the file regularly.
+A 4-digit PIN has only 10,000 possibilities. Someone who gets a copy of the sealed files could guess them offline. The private repo is the real protection. For more, put free Cloudflare Access in front of the site. Old plaintext copies of the letters stay in Git history, which is another reason to keep the repo private.
 
-## Tests
+## For the curious
 
-No test runner is committed. The behaviour was checked in headless Chromium at a
-390 px phone width: letter unlocking (date, goal, place, hidden rule), passphrase
-wrong and right, encryption at rest, pins, countries, bucket and wheel,
-achievements, export and import into a second profile, merge idempotence, and no
-console errors.
+```
+node --test tools/test-crypto.mjs   # the lock maths
+node tools/e2e.mjs                  # a real browser walks through the whole site (uses test PINs only)
+```
+
+Docs live in `docs/`.

@@ -1,0 +1,165 @@
+// All the locking maths. Pure functions, no page code, so the same file runs in the
+// browser and in the Node tests. Built on the Web Crypto API only (no libraries).
+//
+// How the lock works, in plain words:
+//   K  = one random key that encrypts every letter.
+//   S  = one random secret that makes the rotating PIN.
+//   Vault  = {S, K} locked with the admin's personal PIN.
+//   Wrap   = K locked with the rotating PIN of one particular day (one wrap per day).
+// Whoever types today's rotating PIN can unwrap K and read letters. The admin PIN
+// opens the vault, which also shows today's rotating PIN to hand out.
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+const subtle = globalThis.crypto.subtle;
+
+export const DEFAULT_ITER = 250000;
+
+export function b64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+export function unb64(str) {
+  const s = atob(str);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+const rnd = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n));
+
+// ---------- building blocks ----------
+
+async function keyFromPin(pin, salt, iter) {
+  const base = await subtle.importKey('raw', enc.encode(String(pin)), 'PBKDF2', false, ['deriveKey']);
+  return subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+export const keyFromBytes = (raw) => subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+async function seal(key, bytes, aad) {
+  const iv = rnd(12);
+  const params = { name: 'AES-GCM', iv };
+  if (aad) params.additionalData = enc.encode(aad);
+  const ct = new Uint8Array(await subtle.encrypt(params, key, bytes));
+  return { iv: b64(iv), ct: b64(ct) };
+}
+
+async function unseal(key, box, aad) {
+  const params = { name: 'AES-GCM', iv: unb64(box.iv) };
+  if (aad) params.additionalData = enc.encode(aad);
+  return new Uint8Array(await subtle.decrypt(params, key, unb64(box.ct)));
+}
+
+// Encrypt or decrypt a JSON value with the shared letters key K (raw bytes).
+export async function encryptJSON(K, value) {
+  return seal(await keyFromBytes(K), enc.encode(JSON.stringify(value)));
+}
+export async function decryptJSON(K, box) {
+  return JSON.parse(dec.decode(await unseal(await keyFromBytes(K), box)));
+}
+
+// ---------- days and the rotating PIN ----------
+
+// Whole days since 1970 in the given time zone, so every device agrees on "today".
+export function dayIndex(date, tz) {
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+  const [y, m, d] = ymd.split('-').map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / 86400000);
+}
+
+// Seconds until the rotating PIN changes (the next midnight in that time zone).
+export function secondsUntilNextDay(date, tz) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(date);
+  const get = (t) => Number(parts.find((p) => p.type === t).value);
+  return 86400 - (get('hour') * 3600 + get('minute') * 60 + get('second'));
+}
+
+// The 4-digit PIN for one day. Same secret + same day always gives the same PIN.
+export async function pinForDay(S, d) {
+  const key = await subtle.importKey('raw', S, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await subtle.sign('HMAC', key, enc.encode('pin|' + d)));
+  const n = new DataView(mac.buffer).getUint32(0) % 10000;
+  return String(n).padStart(4, '0');
+}
+
+// ---------- the admin vault ----------
+
+export function isValidAdminPin(pin) {
+  return /^\d{4,8}$/.test(String(pin));
+}
+
+// Lock an existing {S, K} under an admin PIN (also used to change the admin PIN).
+export async function packVault(S, K, adminPin, iter = DEFAULT_ITER) {
+  if (!isValidAdminPin(adminPin)) throw new Error('Admin PIN must be 4 to 8 digits.');
+  const salt = rnd(16);
+  const key = await keyFromPin(adminPin, salt, iter);
+  const box = await seal(key, enc.encode(JSON.stringify({ S: b64(S), K: b64(K) })), 'vault');
+  return { v: 1, iter, salt: b64(salt), ...box };
+}
+
+export async function createVault(adminPin, iter = DEFAULT_ITER) {
+  const S = rnd(32);
+  const K = rnd(32);
+  return { vault: await packVault(S, K, adminPin, iter), S, K };
+}
+
+// Throws when the PIN is wrong (the AES-GCM check fails).
+export async function openVault(adminPin, vault) {
+  const key = await keyFromPin(adminPin, unb64(vault.salt), vault.iter);
+  const data = JSON.parse(dec.decode(await unseal(key, vault, 'vault')));
+  return { S: unb64(data.S), K: unb64(data.K) };
+}
+
+// ---------- sealing the letters ----------
+
+// plain: [{day, title, quote, body[], poem[]}]. Produces the public file.
+// One wrap per day for `count` days starting at `startDay`. onProgress(done, total).
+export async function sealLetters({ S, K, plain, startDay, count = 730, iter = DEFAULT_ITER, tz, hello, signoff, onProgress }) {
+  const kKey = await keyFromBytes(K);
+  const letters = [];
+  for (const L of plain) {
+    const box = await seal(kKey, enc.encode(JSON.stringify({ quote: L.quote, body: L.body, poem: L.poem })), 'letter|' + L.day);
+    letters.push({ day: L.day, title: L.title, ...box });
+  }
+  const wraps = [];
+  for (let i = 0; i < count; i++) {
+    const d = startDay + i;
+    const pin = await pinForDay(S, d);
+    const salt = rnd(16);
+    const wrapKey = await keyFromPin(pin, salt, iter);
+    const box = await seal(wrapKey, K, 'wrap|' + d);
+    wraps.push({ s: b64(salt), ...box });
+    if (onProgress && (i % 10 === 9 || i === count - 1)) onProgress(i + 1, count);
+  }
+  return { v: 1, iter, tz, startDay, count, hello, signoff, letters, wraps };
+}
+
+// Try the typed PIN against today's wrap, then yesterday's (so a PIN handed out late in
+// the evening still works for a few minutes past midnight). Returns K bytes, or null.
+export async function unlockWithPin(sealed, pin, today) {
+  if (!/^\d{4}$/.test(String(pin))) return null;
+  for (const d of [today, today - 1]) {
+    const i = d - sealed.startDay;
+    if (i < 0 || i >= sealed.count) continue;
+    const w = sealed.wraps[i];
+    try {
+      const key = await keyFromPin(pin, unb64(w.s), sealed.iter);
+      return await unseal(key, w, 'wrap|' + d);
+    } catch (e) { /* wrong PIN for this day, try the next */ }
+  }
+  return null;
+}
+
+export async function readLetter(K, entry) {
+  const key = await keyFromBytes(K);
+  const body = JSON.parse(dec.decode(await unseal(key, entry, 'letter|' + entry.day)));
+  return { day: entry.day, title: entry.title, ...body };
+}
+
+// How many days of rotating PINs are still sealed after `today`.
+export function daysLeft(sealed, today) {
+  return sealed.startDay + sealed.count - today;
+}

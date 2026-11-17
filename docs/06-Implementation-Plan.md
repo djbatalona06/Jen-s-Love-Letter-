@@ -2,16 +2,16 @@
 
 | Phase | What | Status |
 |---|---|---|
-| 1 | Scaffold `ourbook/` (Pages + D1 + wrangler) | done |
-| 2 | Schema + seed the 24 letters | done |
-| 3 | Sign-in check (Access token + two-email list) + unit test | done |
-| 4 | Date lock + letters API | done |
-| 5 | Bucket API with authors | done |
-| 6 | Map API: button-made pin, join, outlines | done |
-| 7 | Page: Letters, Map, Bucket, phone bottom bar, Save button | done |
-| 8 | Tests: `node test/unit.mjs`, `node test/smoke.mjs`, browser check at desktop + 390px | done |
-| 9 | Deploy to Cloudflare: D1 create, Pages project, Access policy, 3 secrets | **needs the Cloudflare account** (TRD "Deploy" + "Wiring sign-in") |
-| 10 | Jen writes the 24 letters (update `letters.body`) | waiting on Jen |
+| 1 | Lock maths (`site/js/crypto.js`) and unit tests | done |
+| 2 | Framer tokens and shared layout (`site/css/`) | done |
+| 3 | Letters tab, PIN gate, reveal (`letters.js`, `gate.js`, `reveal.js`) | done |
+| 4 | Admin page: first run, login, daily PIN, seal, change PIN (`admin.html`, `admin.js`) | done |
+| 5 | Letters you write (`composer.js`), map, bucket, Us (`places.js`, `bucket.js`, `us.js`) | done |
+| 6 | Browser tests (`tools/e2e.mjs`) and phone check at 390px | done |
+| 7 | Old sites removed, README and docs rewritten, Cloudflare Pages config | done |
+| 8 | Make the repo private, choose the admin PIN, seal the 24 letters, connect Cloudflare Pages | you (see README) |
 
-Run it yourself: `cd ourbook && npm install && npm run dev`, open http://localhost:8788/?as=jen@example.test&now=2026-12-01
-Tests need a fresh database: `rm -rf .wrangler/state && npm run dev`, then in another terminal `npm test`.
+## Later ideas
+- A second reader PIN for a different person.
+- Per-letter background photos (the old advent site supported `images/day-NN.jpg`).
+- Cloudflare Access in front of the site for a real second lock.
