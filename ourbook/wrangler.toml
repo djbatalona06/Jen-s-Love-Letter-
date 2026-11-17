@@ -1,9 +1,0 @@
-name = "our-book"
-compatibility_date = "2025-01-01"
-pages_build_output_dir = "./public"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "our-book"
-# Replace with the real id printed by `wrangler d1 create our-book` (see docs/TRD.md).
-database_id = "00000000-0000-0000-0000-000000000000"

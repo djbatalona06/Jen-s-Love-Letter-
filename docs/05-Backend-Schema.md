@@ -1,24 +1,27 @@
-# 05 · Backend Schema (Cloudflare D1)
+# 05 · Data Schema (there is no backend)
 
-Source of truth: `ourbook/migrations/0001_init.sql`.
+All data is files or browser storage.
 
-| Table | Columns | Notes |
-|---|---|---|
-| `letters` | day 1–24 (PK), title, body, opened, opened_at, opened_by | Seeded with the 24 titles. Body is only sent after it is opened. |
-| `bucket` | id, title, note, category (`ideas/places/dates/goals`), done, **author**, created_at | author = signed-in email |
-| `map_pin` | id (always 1), pin (4 chars), created_by, created_at | one shared map, one pin |
-| `map_members` | email (PK), joined_at | who joined with the pin |
-| `map_shapes` | id, label, color `#rrggbb`, points JSON `[[lat,lng],…]`, **author**, created_at | 3–500 points |
-| `pin_attempts` | email, at (ms) | wrong guesses, for the 5-per-hour limit |
-| `meta` | k, v | `saved_at` stamp for "Save our book" |
+## `site/data/vault.json` (public file, safe because it is locked)
+`{ v, iter, salt, iv, ct }` — AES-GCM of `{ S, K }` under the admin PIN.
 
-Users are not stored: Cloudflare Access proves who someone is, and `ALLOWED_EMAILS` says who may come in.
+## `site/data/letters.sealed.json` (public file)
+```
+{ v, iter, tz, startDay, count, hello, signoff,
+  letters: [ { day, title, iv, ct } ],      // ct = {quote, body[], poem[]} locked with K
+  wraps:   [ { s, iv, ct } ] }              // wraps[i] = K locked with the PIN of day startDay+i
+```
+`day` is also bound into each lock, so a letter cannot be moved to another day.
 
-## API (all need sign-in; writes need `x-ob: 1`)
-| Call | Does |
-|---|---|
-| `GET /api/me` · `POST /api/save` | who I am · stamp the save |
-| `GET /api/letters` · `POST /api/letters/:day/open` | states + countdowns · open if the date allows (else 403) |
-| `GET/POST /api/bucket` · `PATCH/DELETE /api/bucket/:id` | list, add · tick done (anyone) or edit/delete (author) |
-| `GET /api/map` · `POST /api/map/pin` · `POST /api/map/join` | state · make a pin · join with a pin |
-| `POST /api/map/shapes` · `DELETE /api/map/shapes/:id` | add outline · remove (author) |
+## Browser storage (`love-letter-book` / `kv` / `book`)
+`{ letters[], pins[], countries{}, bucket[], goals[] }`
+- letter: `{ id, created, u, title, rule{type,at|lat,lng,radius,placeName|goal}, hideRule, nPhotos, box{iv,ct}, unlockedAt?, openedAt? }` (`box` = `{body, photos[]}` locked with K)
+- pin: `{ id, u, title, note, date, lat, lng, photo? }`
+- bucket: `{ id, created, u, text, cat: date|trip|country|other, done }`
+- goal: `{ id, u, name, done }`
+
+`localStorage`: `jen-advent-read` (opened advent days), `ob-pin-tries` / `ob-admin-tries` (wrong-PIN counters), `ob-snow`.
+`sessionStorage`: `ob-admin-k` (admin hand-off, this tab only).
+
+## Backup file (`our-book.json`)
+`{ app: "love-letter-book", v: 2, state }`. Opening merges: newer edit wins, earliest open time wins, deletes do not travel.

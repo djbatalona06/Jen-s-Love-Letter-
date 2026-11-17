@@ -1,27 +1,23 @@
 # 03 · App Flow
 
 ```
-Open site ──► Cloudflare Access: enter email ──► 6-digit code in email ──► in
-   │ (email not on the list: stopped at the door)
-   ▼
-LETTERS (default)  ◄── tabs: Letters · Map · Bucket (bottom bar on phones)
- ├ hero, "N / 24 opened", chips: All letters | Ready to open
- ├ 24 cards ── Locked: "Opens in N days", no button
- │           ├ Ready: OPEN ME ──► server checks date ──► letter dialog ──► Opened
- │           └ Opened: Read again
- └ Archive: opened letters as chips (tap to re-read)
+index.html  (tabs: Letters · Map · Bucket · Us)
+  Letters
+    card locked (date not reached)  -> toast "Opens in N days", card shakes
+    card ready                      -> PIN dialog (once per visit)
+                                       wrong PIN -> message, 5 misses -> wait 5 min
+                                       right PIN -> envelope -> tap seal -> paper
+    "+ Write a letter"              -> PIN dialog -> form -> sealed card in "Letters we wrote"
+    opened letters                  -> "Our little archive" chips (open again, PIN already known)
+  Map     Places (tap map or "Pin where I am") | Countries (tick off, search)
+  Bucket  chips · add idea · date roulette
+  Us      goals · achievements · save/open book · alerts · snow
+  "Lock again" button (top right) forgets the PIN for this visit
 
-MAP
- ├ not joined, nobody has a pin: [Make our pin] (4 digits, made on press)
- ├ not joined, pin exists: type the 4-digit pin ──► Join (5 misses/hour)
- └ joined: pin shown + [Make a new pin] · pick color + name ──► Draw outline
-          (tap corners ─► Finish) ──► shared outline "added by …"; author can Remove
-
-BUCKET
- ├ chips: All | Ideas | Places | Dates | Goals
- ├ add form: title, note, category ──► Add
- └ list: tick done (anyone; done sinks to bottom) · Edit/Delete (author only) · "added by …"
-
-HEADER: [Save our book] ──► stamps the save, reloads from the cloud ──► "Saved to the cloud"
+admin.html
+  no vault.json  -> first run: choose admin PIN -> panel
+  vault.json     -> login (admin PIN) -> panel
+  panel: today's PIN + countdown · tomorrow's PIN · "Open the book as admin"
+         seal letters (pick letters file, days) -> download 2 files
+         change admin PIN -> new vault.json · log out
 ```
-Locally you can fake things: `?as=jen@example.test` (who) and `?now=2026-12-01` (date). The real site ignores both.

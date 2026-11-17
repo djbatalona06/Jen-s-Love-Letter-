@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Our Book · Admin</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#FAF8F2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/places.css">
+</head>
+<body>
+  <main class="wrap admin-box">
+    <p class="eyebrow">ADMIN</p>
+    <h1>Our Book, behind the curtain.</h1>
+    <p class="note"><a href="index.html">← Back to the book</a></p>
+
+    <!-- 1. first run: choose the admin PIN -->
+    <section id="v-setup" class="card" hidden>
+      <h2>First time here</h2>
+      <p class="note">Choose your personal admin PIN. 4 to 8 digits; 6 or more is safer. It never leaves this browser, and it is never saved in the repo. You will use it to see each day's PIN and to seal the letters.</p>
+      <form id="setup-form" autocomplete="off">
+        <label class="field"><span>Admin PIN</span><input id="setup-pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required></label>
+        <label class="field"><span>Type it again</span><input id="setup-pin2" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required></label>
+        <p id="setup-msg" class="msg" role="alert"></p>
+        <button class="btn solid" type="submit">Create my vault</button>
+      </form>
+    </section>
+
+    <!-- 2. login -->
+    <section id="v-login" class="card" hidden>
+      <h2>Admin login</h2>
+      <form id="login-form" autocomplete="off">
+        <label class="field"><span>Admin PIN</span><input id="login-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" required></label>
+        <p id="login-msg" class="msg" role="alert"></p>
+        <button class="btn solid" id="login-go" type="submit">Log in</button>
+      </form>
+    </section>
+
+    <!-- 3. the panel -->
+    <section id="v-panel" hidden>
+      <div class="card">
+        <p class="eyebrow">TODAY'S PIN · GIVE THIS TO JEN</p>
+        <div class="big-pin" id="todayPin" aria-live="polite">----</div>
+        <p class="note" id="pinCountdown"></p>
+        <div class="row">
+          <button class="btn" type="button" id="copyPin">Copy</button>
+          <button class="btn" type="button" id="showTomorrow">Show tomorrow's PIN</button>
+          <span id="tomorrowPin" class="counter"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Read the letters</h2>
+        <p class="note">Opens the book with every letter unlocked for this visit (the date lock still applies).</p>
+        <a class="btn solid" id="openReader" href="index.html">Open the book as admin</a>
+      </div>
+
+      <div class="card">
+        <h2>Sealed letters</h2>
+        <p class="note" id="sealStatus">Checking…</p>
+        <label class="field"><span>Letters file (private/letters-plain.json)</span><input id="plainFile" type="file" accept="application/json,.json"></label>
+        <label class="field"><span>Days of PINs to seal</span><input id="sealDays" type="number" min="30" max="1500" value="730"></label>
+        <button class="btn solid" type="button" id="sealGo">Seal letters</button>
+        <progress id="sealBar" max="100" value="0" hidden></progress>
+        <p id="sealMsg" class="msg" role="status"></p>
+        <div class="row" id="sealOut" hidden>
+          <button class="btn" type="button" id="dlSealed">Download letters.sealed.json</button>
+          <button class="btn" type="button" id="dlVault">Download vault.json</button>
+        </div>
+        <p class="note">Put both downloaded files in <code>site/data/</code>, commit, and deploy.</p>
+      </div>
+
+      <div class="card">
+        <h2>Change my admin PIN</h2>
+        <form id="change-form" autocomplete="off" class="row">
+          <input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" placeholder="New admin PIN" autocomplete="new-password" required aria-label="New admin PIN">
+          <button class="btn" type="submit">Make new vault.json</button>
+        </form>
+        <p id="change-msg" class="msg" role="status"></p>
+      </div>
+
+      <button class="btn" type="button" id="logout">Log out</button>
+    </section>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

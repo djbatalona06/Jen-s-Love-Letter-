@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Our Book</title>
+  <meta name="description" content="A little collection of us.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#FAF8F2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/letters.css">
+  <link rel="stylesheet" href="css/places.css">
+</head>
+<body>
+  <div class="snow" id="snow" aria-hidden="true"></div>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <div>
+        <strong class="brand">Our Book.</strong>
+        <div class="tagline">A little collection of us.</div>
+      </div>
+      <div class="save">
+        <span id="lockStatus" class="status" role="status">Locked</span>
+        <button id="lockBtn" class="btn small" type="button" hidden>Lock again</button>
+      </div>
+    </div>
+    <nav class="tabs wrap" id="tabs" aria-label="Sections">
+      <button class="tab" data-tab="letters" type="button" aria-current="page">Letters</button>
+      <button class="tab" data-tab="map" type="button">Map</button>
+      <button class="tab" data-tab="bucket" type="button">Bucket</button>
+      <button class="tab" data-tab="us" type="button">Us</button>
+    </nav>
+  </header>
+
+  <div id="notice" class="notice wrap" hidden></div>
+
+  <main class="wrap">
+    <!-- LETTERS -->
+    <section id="tab-letters" class="panel">
+      <div class="hero">
+        <p class="eyebrow">JUST FOR THE TWO OF US</p>
+        <h1>Twenty-four little reasons to smile.</h1>
+        <p class="sub">A letter a day. A little more us, every December.</p>
+        <p class="duo">you + me</p>
+        <p class="love"><strong>A little love, waiting to be opened.</strong></p>
+        <p class="note" id="heroNote">Ready whenever you are. Each letter opens with today's PIN.</p>
+      </div>
+
+      <div class="progress">
+        <span id="counter" class="counter">0 / 24 opened</span>
+        <div class="chips" role="group" aria-label="Filter letters">
+          <button class="chip" data-filter="all" aria-pressed="true" type="button">All letters</button>
+          <button class="chip" data-filter="ready" aria-pressed="false" type="button">Ready to open</button>
+        </div>
+      </div>
+
+      <p class="label">THE ADVENT COLLECTION · 01—24</p>
+      <div id="grid" class="grid"></div>
+      <p id="sealedMissing" class="empty" hidden>The letters have not been sealed yet. The admin does that once, on the admin page.</p>
+
+      <div class="own">
+        <div class="own-head">
+          <h2 class="page-h">Letters we wrote</h2>
+          <button class="btn" type="button" data-act="new-letter">+ Write a letter</button>
+        </div>
+        <p class="note">Your own letters wait behind the same PIN, and can also wait for a date, a place or a goal.</p>
+        <div id="ownList" class="grid"></div>
+      </div>
+
+      <div class="archive">
+        <h2>Our little archive</h2>
+        <p id="archiveCount" class="archive-count">0 letters to return to</p>
+        <p>Your opened letters will live here. A little lovelier with every page.</p>
+        <div id="archiveList" class="archive-list"></div>
+        <p class="foot">Made of little moments.</p>
+        <p class="foot caps">YOURS. MINE. OURS.</p>
+        <p class="foot"><a href="admin.html" class="adminlink">Admin</a></p>
+      </div>
+    </section>
+
+    <!-- MAP -->
+    <section id="tab-map" class="panel" hidden>
+      <h2 class="page-h">Our map</h2>
+      <div class="seg" role="group" aria-label="Places or countries">
+        <button class="chip" aria-pressed="true" data-act="map-tab" data-tab="places" type="button">Places</button>
+        <button class="chip" aria-pressed="false" data-act="map-tab" data-tab="countries" type="button">Countries</button>
+      </div>
+
+      <div id="map-places">
+        <svg id="map" class="map" viewBox="0 0 360 180" role="img" aria-label="Dot map. Tap it to pin a place.">
+          <g id="grat"></g>
+          <g id="pins"></g>
+        </svg>
+        <div class="toolbar">
+          <button class="btn" type="button" data-act="pin-here">Pin where I am</button>
+          <span class="meta">or tap the map to pin somewhere else</span>
+        </div>
+        <div id="pinList" class="plain"></div>
+      </div>
+
+      <div id="map-countries" hidden>
+        <p class="counter" id="countryCount"></p>
+        <input type="search" id="country-q" placeholder="Search countries" aria-label="Search countries">
+        <div id="countryList" class="countries"></div>
+        <p class="meta">195 entries: the 193 UN member states, plus Vatican City and Palestine.</p>
+      </div>
+    </section>
+
+    <!-- BUCKET -->
+    <section id="tab-bucket" class="panel" hidden>
+      <h2 class="page-h">Our bucket</h2>
+      <div class="chips" role="group" aria-label="Filter bucket">
+        <button class="chip" data-cat="all" aria-pressed="true" type="button">All</button>
+        <button class="chip c-date" data-cat="date" aria-pressed="false" type="button">Date ideas</button>
+        <button class="chip c-trip" data-cat="trip" aria-pressed="false" type="button">Trips</button>
+        <button class="chip c-country" data-cat="country" aria-pressed="false" type="button">Countries</button>
+        <button class="chip c-other" data-cat="other" aria-pressed="false" type="button">Other</button>
+      </div>
+      <button class="btn wide" id="spin-btn" type="button" data-act="spin">Spin the date roulette</button>
+      <form id="bucket-form" class="card form" autocomplete="off">
+        <input name="text" maxlength="120" required placeholder="What do we want to do?" aria-label="New bucket list item">
+        <select name="cat" aria-label="Type">
+          <option value="date">Date idea</option>
+          <option value="trip">Trip</option>
+          <option value="country">Country</option>
+          <option value="other">Other</option>
+        </select>
+        <button class="btn" type="submit">Add</button>
+      </form>
+      <ul id="bucketList" class="plain"></ul>
+    </section>
+
+    <!-- US -->
+    <section id="tab-us" class="panel" hidden>
+      <h2 class="page-h">Goals</h2>
+      <p class="note">A goal is something you both can tick off. A letter you write can wait on one.</p>
+      <form id="goal-form" class="card form" autocomplete="off">
+        <input name="name" maxlength="80" required placeholder="e.g. Passed TEAS" aria-label="New goal">
+        <button class="btn" type="submit">Add goal</button>
+      </form>
+      <ul id="goalList" class="plain"></ul>
+
+      <h2 class="page-h">Achievements</h2>
+      <div id="achList" class="ach-grid"></div>
+
+      <h2 class="page-h">Keep it safe</h2>
+      <div class="card">
+        <p class="note">Maps, bucket list and goals live on this device. Save them as a file, send it over, and open it on the other device. Opening merges, so nothing is lost. Letters you wrote travel too, still locked.</p>
+        <div class="row">
+          <button class="btn" type="button" data-act="export">Save our book</button>
+          <button class="btn" type="button" data-act="import-open">Open a book</button>
+          <input type="file" id="f-import" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <div class="card">
+        <p class="note" id="notif-status"></p>
+        <div class="row">
+          <button class="btn" type="button" data-act="notif">Allow unlock alerts</button>
+          <button class="btn" type="button" data-act="snow" id="snow-btn" aria-pressed="false">Snow: off</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs phone" id="phoneTabs" aria-label="Sections (phone)">
+    <button class="tab" data-tab="letters" type="button" aria-current="page">Letters</button>
+    <button class="tab" data-tab="map" type="button">Map</button>
+    <button class="tab" data-tab="bucket" type="button">Bucket</button>
+    <button class="tab" data-tab="us" type="button">Us</button>
+  </nav>
+
+  <!-- PIN gate -->
+  <dialog id="d-gate" class="small">
+    <form id="gate-form" class="dlg" autocomplete="off">
+      <p class="eyebrow">A LITTLE LOCK</p>
+      <h2>Today's PIN, please.</h2>
+      <p class="note">Four digits. It changes every day, and only the admin has it.</p>
+      <label class="field"><span>PIN</span>
+        <input id="gate-pin" class="pin-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" placeholder="0000" required aria-describedby="gate-msg"></label>
+      <p id="gate-msg" class="msg" role="alert"></p>
+      <div class="row end">
+        <button type="button" class="btn" data-act="close-dialog">Cancel</button>
+        <button class="btn solid" id="gate-go" type="submit">Open</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- reveal (advent and written letters) -->
+  <dialog id="d-reveal" class="reveal">
+    <div class="reveal-stage">
+      <div class="env" id="rv-env" role="button" tabindex="0" data-act="break-seal" aria-label="Break the seal">
+        <div class="env-body"></div>
+        <div class="env-flaps"><div class="flap-lower"></div><div class="flap-upper"></div></div>
+        <div class="seal" aria-hidden="true"><span>♥</span></div>
+        <div class="env-hint">tap to break the seal</div>
+      </div>
+      <article class="letter-sheet" id="rv-sheet" hidden></article>
+      <div class="rv-foot" id="rv-foot" hidden>
+        <button class="btn danger" id="rv-delete" type="button" data-act="delete-letter" hidden>Delete letter</button>
+        <button class="btn" type="button" data-act="close-dialog">Close</button>
+      </div>
+    </div>
+    <button class="btn small rv-close" type="button" data-act="close-dialog" aria-label="Close">✕</button>
+  </dialog>
+
+  <!-- write a letter -->
+  <dialog id="d-letter">
+    <form class="dlg" id="letter-form" autocomplete="off">
+      <div class="row between">
+        <h2>Write a letter</h2>
+        <button type="button" class="btn small" data-act="close-dialog" aria-label="Close">✕</button>
+      </div>
+      <label class="field"><span>Title (seen only once it opens)</span>
+        <input type="text" name="title" maxlength="80" placeholder="For the day you pass"></label>
+      <label class="field"><span>Letter</span>
+        <textarea name="body" required placeholder="Say the true thing…"></textarea></label>
+      <label class="field"><span>Photos (up to 8)</span>
+        <input type="file" name="photos" accept="image/*" multiple></label>
+      <label class="field"><span>Also waits for</span>
+        <select name="ruleType">
+          <option value="none">Nothing extra, just the PIN</option>
+          <option value="date">A date and time</option>
+          <option value="place">A place</option>
+          <option value="goal">A goal being done</option>
+        </select></label>
+      <div data-rule="date" hidden>
+        <label class="field"><span>Date and time</span><input type="datetime-local" name="when"></label>
+      </div>
+      <div data-rule="place" hidden>
+        <label class="field"><span>Place name</span>
+          <input type="text" name="placeName" maxlength="80" placeholder="The bench by the lake"></label>
+        <div class="row">
+          <button type="button" class="btn" data-act="geo-letter">Use my location</button>
+          <span class="meta" id="geo-status">No place set yet. Stand there and tap.</span>
+        </div>
+        <input type="hidden" name="plat"><input type="hidden" name="plng">
+        <label class="field"><span>How close counts</span>
+          <select name="radius">
+            <option value="100">100 m</option><option value="250" selected>250 m</option>
+            <option value="500">500 m</option><option value="1000">1 km</option><option value="5000">5 km</option>
+          </select></label>
+      </div>
+      <div data-rule="goal" hidden>
+        <label class="field"><span>Goal</span><select name="goal" id="goal-select"></select></label>
+      </div>
+      <label class="check"><input type="checkbox" name="hideRule"> Hide the rule until it opens</label>
+      <p class="note">Your words and photos are locked with the same key as the advent letters, so they need the PIN too.</p>
+      <div class="row end"><button class="btn solid" type="submit">Seal it</button></div>
+    </form>
+  </dialog>
+
+  <!-- pin a place -->
+  <dialog id="d-place">
+    <form class="dlg" id="place-form" autocomplete="off">
+      <div class="row between">
+        <h2>Pin a place</h2>
+        <button type="button" class="btn small" data-act="close-dialog" aria-label="Close">✕</button>
+      </div>
+      <label class="field"><span>Name</span><input type="text" name="title" maxlength="80" required placeholder="The first real dinner"></label>
+      <label class="field"><span>Day</span><input type="date" name="day" required></label>
+      <label class="field"><span>Note</span><textarea name="note" maxlength="500" placeholder="What made it good"></textarea></label>
+      <label class="field"><span>Photo (optional)</span><input type="file" name="photo" accept="image/*"></label>
+      <div class="row">
+        <label class="field half"><span>Latitude</span><input type="number" name="lat" step="any" min="-90" max="90" required></label>
+        <label class="field half"><span>Longitude</span><input type="number" name="lng" step="any" min="-180" max="180" required></label>
+      </div>
+      <div class="row"><button type="button" class="btn" data-act="pin-here-form">Use my location</button></div>
+      <div class="row end"><button class="btn solid" type="submit">Save pin</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="d-place-view"><div class="dlg" id="pv-body"></div></dialog>
+
+  <dialog id="d-wheel" class="small">
+    <div class="dlg center">
+      <p class="note">The wheel is choosing…</p>
+      <div id="wheel-name" class="wheel-name" aria-live="polite"></div>
+      <div id="wheel-actions" class="row center" hidden>
+        <button class="btn solid" type="button" data-act="wheel-done">Done ✓</button>
+        <button class="btn" type="button" data-act="wheel-again">Spin again</button>
+        <button class="btn" type="button" data-act="close-dialog">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="d-info" class="small">
+    <div class="dlg">
+      <h2 id="info-title"></h2>
+      <p class="note" id="info-text"></p>
+      <div id="info-actions" class="row end"></div>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

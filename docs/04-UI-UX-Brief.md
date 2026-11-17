@@ -1,10 +1,20 @@
 # 04 · UI/UX Brief
 
-Look and feel: warm cream paper, sage greens, serif headings (Lora), friendly sans labels (Nunito). Quiet, small, lovely. Exact tokens (colors, radii, shadows, type scale, breakpoints) are in `01-PRD.md` §3 and live as CSS variables at the top of `ourbook/public/styles.css`.
+Warm cream paper, sage greens, serif headings (Lora), friendly sans labels (Nunito). Quiet, small, lovely. Tokens live in `site/css/tokens.css` and come from the Framer reference (sugarslove.framer.website).
 
-- **Locked card:** greyed, lock icon, "Opens in N days", no button. **Ready:** white card, green border, OPEN ME. **Opened:** sage fill, "Read again".
-- **Bucket categories:** Ideas = butter, Places = blue, Dates = pink, Goals = sage tint (dot beside each item).
-- **Phone (under 810px):** one column, 16px gutters, tab bar fixed at the bottom, no sideways scroll (checked at 390px).
-- **Accessibility:** real buttons, `aria-current="page"` on the active tab, `aria-pressed` on chips, visible focus ring, the letter is a native `<dialog>`.
-- **Words:** all copy matches the PRD word for word; the status line says "Saved to the cloud". Letter text is a placeholder `[Letter for Dec N: Title]` until Jen writes the 24.
-- **No Framer anywhere** (verified: the page source has no "framer" text).
+| Token | Value |
+|---|---|
+| page / card | `#FAF8F2` / `#FFFDF8` |
+| ink / tab / muted | `#2E443B` / `#365B48` / `#7D8779` |
+| sage / chip / chip border | `#7C9970` / `#E3EBCF` / `#BED0B5` |
+| pink / butter / blue | `#EBCAD0` / `#F0E3AC` / `#CEDFE8` |
+| radius | card 11px, button 9px |
+| type | h1 46px, h2 21px, body 15px, base unit 4px |
+| breakpoints | 1200px (4 to 3 columns), 810px (1 column, bottom tab bar) |
+
+- **Cards:** locked = grey with lock and "Opens in N days"; ready = white with sage border and OPEN ME; opened = sage fill.
+- **Bucket dots:** date = pink, trip = blue, country = butter, other = sage tint.
+- **Reveal:** pink envelope, sage wax seal, cream paper that rises in.
+- **Phone:** one column, 16px gutters, fixed bottom tab bar, no sideways scroll (checked at 390px).
+- **Accessibility:** real buttons, `aria-current` on the tab, `aria-pressed` on chips, `aria-disabled` on locked cards, visible focus ring, native `<dialog>`, reduced-motion respected (no snow, no animation).
+- **Words:** friendly and short. Wrong PIN says "That PIN does not open the letters."

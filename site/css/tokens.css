@@ -1,0 +1,34 @@
+/* Design tokens, read from the Framer reference (sugarslove.framer.website) and the
+   Site C rebuild. Change a look here once and it changes everywhere. */
+:root {
+  /* colour */
+  --bg: #FAF8F2;          /* page */
+  --card: #FFFDF8;        /* cards, inputs */
+  --ink: #2E443B;         /* main text */
+  --tab: #365B48;         /* active tab, counters, links */
+  --muted: #7D8779;       /* quiet text */
+  --sage: #7C9970;
+  --sage-tint: #D8E3CD;
+  --chip-on: #E3EBCF;     /* selected chip / button fill */
+  --chip-line: #BED0B5;
+  --line: #DADFD5;
+  --locked: #F1EFE6;
+  --pink: #EBCAD0;
+  --butter: #F0E3AC;
+  --blue: #CEDFE8;
+  --danger: #9A3B4A;
+
+  /* type */
+  --serif: Lora, Georgia, serif;
+  --sans: Nunito, ui-rounded, system-ui, sans-serif;
+  --h1: 46px;
+  --h2: 21px;
+
+  /* shape and space (base unit 4px) */
+  --u: 4px;
+  --r-card: 11px;
+  --r-btn: 9px;
+  --gutter: 16px;
+  --shadow: 0 4px 8px rgba(52, 74, 57, .063);
+  --lift: 0 6px 25px rgba(0, 0, 0, .133);
+}
