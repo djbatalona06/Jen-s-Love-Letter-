@@ -34,9 +34,12 @@ A 4-digit PIN has only 10,000 possibilities. Someone who gets a copy of the seal
 ## For the curious
 
 ```
-node --test tools/test-crypto.mjs   # the lock maths
-node tools/e2e.mjs                  # a real browser walks through the whole site (uses test PINs only)
+node --test tools/test-*.mjs        # fast checks: lock maths, date ideas, card looks, pin colors, files
+node tools/e2e.mjs                  # a robot browser walks through a local copy of the site (test PINs only)
+node tools/check-live.mjs           # a robot browser checks the REAL site: letters, map tiles, video, globe, idea
 ```
+
+The last two need Playwright (`npm install --no-save playwright && npx playwright install chromium`).
 
 Docs live in `docs/`.
 
