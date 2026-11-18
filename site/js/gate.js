@@ -11,6 +11,7 @@ const ADMIN_HAND_OFF = 'ob-admin-k';      // sessionStorage: set by the admin pa
 
 let sealed = null;
 let K = null;
+let admin = false;          // true when the key came from the admin page (admin can open every letter)
 const listeners = [];
 export const onLockChange = (fn) => listeners.push(fn);
 const ping = () => listeners.forEach((fn) => fn(!!K));
@@ -18,6 +19,7 @@ const ping = () => listeners.forEach((fn) => fn(!!K));
 export const todayIndex = () => dayIndex(now(), CONFIG.tz);
 export const getSealed = () => sealed;
 export const hasKey = () => !!K;
+export const isAdmin = () => admin && !!K;
 export const currentKey = () => K;
 
 export async function loadSealed() {
@@ -31,7 +33,7 @@ export async function loadSealed() {
   // The admin page leaves the key here for this tab only, so the admin can read anything.
   try {
     const t = sessionStorage.getItem(ADMIN_HAND_OFF);
-    if (t) K = unb64(t);
+    if (t) { K = unb64(t); admin = true; }
   } catch (e) { /* no session storage */ }
   ping();
   return sealed;
@@ -39,6 +41,7 @@ export async function loadSealed() {
 
 export function lockNow() {
   K = null;
+  admin = false;
   try { sessionStorage.removeItem(ADMIN_HAND_OFF); } catch (e) { /* ignore */ }
   ping();
 }

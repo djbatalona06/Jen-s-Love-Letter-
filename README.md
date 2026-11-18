@@ -1,5 +1,7 @@
 # Our Book
 
+**Live site:** https://jen-s-love-letter.batalona06.workers.dev/
+
 One small website for two people: 24 advent love letters, letters you write yourselves, a map, a bucket list and goals. Letters open only with a 4-digit PIN that changes every day.
 
 Plain files, no build step, no server. Open `site/index.html` through any static server.
@@ -37,3 +39,22 @@ node tools/e2e.mjs                  # a real browser walks through the whole sit
 ```
 
 Docs live in `docs/`.
+
+## What's on each page
+
+- **Letters**: 24 advent letters, each card its own color, shape and little topper (Santa hat, candy cane, …). Logged in as admin, every letter opens for you any day, and your peeks don't count as "read".
+- **Map**: a spinning Earth video on top, then your pins on a real map (Leaflet) or a 3D globe. Each pin has a color (Date night, Trip, A first, Home, Someday) and a note.
+- **Bucket**: a new date idea every day (365 of them, same on both phones), plus your own list and the date roulette.
+
+## Remake the Earth video
+
+```
+npm pack three@0.170.0 && tar xzf three-0.170.0.tgz
+node tools/render-earth.mjs package/build/three.module.min.js
+```
+
+## Credits
+
+- Map: [Leaflet](https://leafletjs.com/) (BSD-2), tiles © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+- Globe: [globe.gl](https://github.com/vasturiano/globe.gl) (MIT), drawn with three.js (MIT).
+- Earth picture: NASA Blue Marble (public domain), from the three-globe package.

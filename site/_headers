@@ -5,3 +5,9 @@
 
 /data/*
   Cache-Control: no-cache
+
+/media/*
+  Cache-Control: public, max-age=604800
+
+/vendor/*
+  Cache-Control: public, max-age=604800

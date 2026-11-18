@@ -18,6 +18,16 @@
   --blue: #CEDFE8;
   --danger: #9A3B4A;
 
+  /* festive card colors (advent letters): bg = card, ink = text on it, tint = envelope */
+  --x-cranberry-bg: #B5394A;  --x-cranberry-ink: #FFF4EE;  --x-cranberry-tint: #F5D3D8;
+  --x-pine-bg: #2F5D46;       --x-pine-ink: #F2F7EC;       --x-pine-tint: #D6E6D6;
+  --x-gold-bg: #EBC66C;       --x-gold-ink: #3A2C0C;       --x-gold-tint: #F7E7BC;
+  --x-frost-bg: #D9E9F4;      --x-frost-ink: #1F4058;      --x-frost-tint: #E4F0F8;
+  --x-blush-bg: #F5D2D9;      --x-blush-ink: #5A2733;      --x-blush-tint: #FBE6EA;
+  --x-plum-bg: #6A4A7E;       --x-plum-ink: #FAF1FF;       --x-plum-tint: #E5D9EE;
+  --x-cocoa-bg: #6E4C36;      --x-cocoa-ink: #FFF3E3;      --x-cocoa-tint: #EBDCCD;
+  --x-peppermint-bg: #FFF8F4; --x-peppermint-ink: #9E2A36; --x-peppermint-tint: #FBE3E3;
+
   /* type */
   --serif: Lora, Georgia, serif;
   --sans: Nunito, ui-rounded, system-ui, sans-serif;

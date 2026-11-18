@@ -5,8 +5,11 @@ import { $, openDialog } from './util.js';
 let onDelete = null;
 
 // build(sheetElement) fills the paper. opts.onDelete shows a Delete button.
+// opts.theme = { tint, seal } colors the envelope and the wax seal (advent letters).
 export function reveal(build, opts = {}) {
   const env = $('#rv-env'), sheet = $('#rv-sheet');
+  env.style.setProperty('--env', (opts.theme && opts.theme.tint) || 'var(--pink)');
+  env.style.setProperty('--seal', (opts.theme && opts.theme.seal) || 'var(--sage)');
   delete env.dataset.opening;
   env.hidden = false;
   env.style.opacity = '1';
