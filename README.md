@@ -17,7 +17,7 @@ Plain files, no build step, no server. Open `site/index.html` through any static
 2. On your computer, in the repo folder: `node tools/export-plain.mjs` (this makes `private/letters-plain.json`, which Git ignores).
 3. Serve the site (`npx serve site`), open `/admin.html`, choose your admin PIN, pick `private/letters-plain.json`, press **Seal letters**.
 4. Download the two files it offers and put them in `site/data/` (`letters.sealed.json` and `vault.json`). Commit and push.
-5. In Cloudflare Pages, connect the repo. Build command: none. Output folder: `site`.
+5. In Cloudflare (Workers & Pages), connect the repo. Build command: none. Deploy command: `npx wrangler deploy`. `wrangler.toml` already points at the `site` folder, so nothing else is needed. The project name in Cloudflare must be `jen-s-love-letter`.
 
 Each day: open `/admin.html`, log in, read today's PIN, send it to her.
 
