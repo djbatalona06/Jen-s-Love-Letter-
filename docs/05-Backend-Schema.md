@@ -16,7 +16,7 @@ All data is files or browser storage.
 ## Browser storage (`love-letter-book` / `kv` / `book`)
 `{ letters[], pins[], countries{}, bucket[], goals[] }`
 - letter: `{ id, created, u, title, rule{type,at|lat,lng,radius,placeName|goal}, hideRule, nPhotos, box{iv,ct}, unlockedAt?, openedAt? }` (`box` = `{body, photos[]}` locked with K)
-- pin: `{ id, u, title, note, date, lat, lng, photo? }`
+- pin: `{ id, u, title, note, date, lat, lng, cat?, photo? }` (`cat` = date|trip|first|home|someday, the pin color; missing = date)
 - bucket: `{ id, created, u, text, cat: date|trip|country|other, done }`
 - goal: `{ id, u, name, done }`
 

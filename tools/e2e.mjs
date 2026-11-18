@@ -28,12 +28,14 @@ const sealed = await sealLetters({ S, K, plain, startDay: today - 2, count: 40, 
 const todayPin = await pinForDay(S, today);
 const wrongPin = String((Number(todayPin) + 1) % 10000).padStart(4, '0');
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.png': 'image/png' };
 let serveFixtures = true;
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/data/vault.json' && serveFixtures) { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(vault)); }
   if (url.pathname === '/data/letters.sealed.json' && serveFixtures) { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(sealed)); }
+  // "No vault yet" must mean no vault, even though the real one is committed in site/data/.
+  if (!serveFixtures && url.pathname.startsWith('/data/')) { res.statusCode = 404; return res.end('not found'); }
   const file = join(ROOT, url.pathname === '/' ? 'index.html' : url.pathname);
   if (!file.startsWith(ROOT) || !existsSync(file)) { res.statusCode = 404; return res.end('not found'); }
   res.setHeader('content-type', MIME[extname(file)] || 'application/octet-stream');
@@ -42,7 +44,8 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = 'http://127.0.0.1:' + server.address().port;
 
-const browser = await chromium.launch();
+// SwiftShader gives headless Chromium WebGL, so the 3D globe can be tested too.
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = 0;
 const step = async (name, fn) => {
   try { await fn(); console.log('ok   ' + name); }
@@ -52,7 +55,7 @@ const newPage = async (viewport = { width: 1280, height: 900 }) => {
   const ctx = await browser.newContext({ viewport });
   ctx.setDefaultTimeout(8000);
   const page = await ctx.newPage();
-  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());   // offline-safe
+  await page.route(/fonts\.(googleapis|gstatic)\.com|tile\.openstreetmap\.org/, (r) => r.abort());   // offline-safe
   page.on('pageerror', (e) => { throw e; });
   return page;
 };
@@ -128,13 +131,14 @@ await step('admin: wrong PIN refused, right PIN shows the same rotating PIN, rea
 await step('first run: with no vault the admin page offers the setup form', async () => {
   serveFixtures = false;
   const page = await newPage();
-  await page.goto(base + '/admin.html');
-  await page.waitForSelector('#v-setup:not([hidden])');
-  await page.fill('#setup-pin', '123456');
-  await page.fill('#setup-pin2', '654321');
-  await page.click('#setup-form button');
-  assert.match(await page.locator('#setup-msg').innerText(), /do not match/);
-  serveFixtures = true;
+  try {
+    await page.goto(base + '/admin.html');
+    await page.waitForSelector('#v-setup:not([hidden])');
+    await page.fill('#setup-pin', '123456');
+    await page.fill('#setup-pin2', '654321');
+    await page.click('#setup-form button');
+    assert.match(await page.locator('#setup-msg').innerText(), /do not match/);
+  } finally { serveFixtures = true; }             // never leave the test vault switched off
 });
 
 await step('admin seals a letters file and the download opens with a fresh PIN', async () => {
@@ -200,11 +204,95 @@ await step('bucket, goal, pin and country still work', async () => {
   await page.check('input[data-name="Japan"]');
   assert.match(await page.locator('#countryCount').innerText(), /^1 of 195/);
   await page.click('[data-act=map-tab][data-tab=places]');
-  await page.locator('#map').click({ position: { x: 200, y: 60 } });
+  await page.waitForSelector('#map.leaflet-container');
+  await page.locator('#map').click({ position: { x: 400, y: 200 } });
   await page.fill('#place-form [name=title]', 'First dinner');
+  await page.selectOption('#place-form [name=cat]', 'trip');
+  await page.fill('#place-form [name=note]', 'The tiny place with the red door');
   await page.click('#place-form button[type=submit]');
   await page.waitForSelector('#pinList .pin-row');
+  await page.waitForSelector('#map path.leaflet-interactive[fill="#4F8FC0"]');          // a blue "Trip" pin
+  assert.match(await page.locator('#legend [data-cat=trip]').innerText(), /Trip\s*1/);
   await page.screenshot({ path: OUT + '/desktop-map.png' });
+
+  // change the note and the color from the pin's own page
+  await page.click('#pinList .pin-row');
+  await page.selectOption('#pv-form [name=cat]', 'first');
+  await page.fill('#pv-form [name=note]', 'Changed my mind: it was the green door');
+  await page.click('#pv-form button[type=submit]');
+  await page.waitForSelector('#map path.leaflet-interactive[fill="#D9A62E"]');          // now a gold "A first" pin
+  assert.match(await page.locator('#pinList').innerText(), /green door/);
+
+  // the legend hides and shows a color
+  await page.click('#legend [data-cat=first]');
+  assert.equal(await page.locator('#map path.leaflet-interactive').count(), 0);
+  await page.click('#legend [data-cat=first]');
+  assert.equal(await page.locator('#map path.leaflet-interactive').count(), 1);
+
+  // the spinning Earth video and the 3D globe
+  assert.equal(await page.locator('video#earth[poster="media/earth-poster.jpg"]').count(), 1);
+  await page.click('[data-act=map-view][data-view=globe]');
+  await page.waitForSelector('#globe canvas', { timeout: 20000 });
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('#globe').isVisible(), true);
+  await page.screenshot({ path: OUT + '/desktop-globe.png' });
+  await page.click('[data-act=map-view][data-view=flat]');
+  assert.equal(await page.locator('#map').isVisible(), true);
+});
+
+await step('a new date idea every day, the same on every device, and it saves to the bucket', async () => {
+  const page = await newPage();
+  await page.goto(base + '/?date=2026-12-05');
+  await page.click('.tabs:not(.phone) [data-tab=bucket]');
+  const a = await page.locator('#idea-text').innerText();
+  assert.ok(a.length > 20);
+  await page.click('#idea-save');
+  await page.waitForSelector('#idea-save:disabled');
+  assert.match(await page.locator('#bucketList').innerText(), new RegExp(a.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  await page.screenshot({ path: OUT + '/desktop-bucket.png' });
+  const other = await newPage();
+  await other.goto(base + '/?date=2026-12-05');
+  assert.equal(await other.locator('#idea-text').innerText(), a);                       // same day, same idea
+  await other.goto(base + '/?date=2026-12-06');
+  assert.notEqual(await other.locator('#idea-text').innerText(), a);                    // next day, new idea
+});
+
+await step('festive cards: many colors and shapes, each with a little topper', async () => {
+  const page = await newPage();
+  await page.goto(base + '/?date=' + FAKE);
+  await page.waitForSelector('.env-card.fest');
+  assert.equal(await page.locator('#grid .env-card.fest .topper svg').count(), 24);
+  const looks = await page.$$eval('#grid .fest', (els) => ({
+    colors: new Set(els.map((e) => [...e.classList].find((c) => c.startsWith('x-')))).size,
+    shapes: new Set(els.map((e) => [...e.classList].find((c) => c.startsWith('s-')))).size,
+    sizes: new Set(els.map((e) => e.getBoundingClientRect().width.toFixed(0))).size
+  }));
+  assert.ok(looks.colors >= 6, 'colors ' + looks.colors);
+  assert.ok(looks.shapes >= 5, 'shapes ' + looks.shapes);
+  assert.ok(looks.sizes >= 2, 'sizes ' + looks.sizes);
+  await page.screenshot({ path: OUT + '/desktop-letters-full.png', fullPage: true });
+});
+
+await step('admin opens any letter before its December day; "Lock again" brings the date lock back', async () => {
+  const page = await newPage();
+  await page.goto(base + '/admin.html?date=' + FAKE);
+  await page.fill('#login-pin', ADMIN_PIN);
+  await page.click('#login-go');
+  await page.waitForSelector('#v-panel:not([hidden])');
+  await page.goto(base + '/?date=' + FAKE);                            // Dec 5: letter 24 is weeks away
+  await page.waitForSelector('#adminBanner:not([hidden])');
+  assert.equal(await page.locator('.env-card.locked').count(), 0);
+  await page.click('.env-card[data-day="24"]');
+  await page.waitForSelector('#d-reveal[open]');
+  assert.equal(await page.locator('#d-gate[open]').count(), 0);
+  await page.click('#rv-env');
+  await page.waitForSelector('#rv-sheet:not([hidden])', { timeout: 5000 });
+  assert.match(await page.locator('#rv-sheet').innerText(), /SECRET BODY 24/);
+  await page.click('#d-reveal .rv-foot [data-act=close-dialog]');
+  assert.equal(await page.locator('#counter').innerText(), '0 / 24 opened');            // an admin peek is not "read"
+  await page.click('#lockBtn');
+  await page.waitForSelector('#adminBanner[hidden]', { state: 'attached' });
+  assert.equal(await page.locator('.env-card.locked').count(), 19);
 });
 
 await step('phone 390px: no sideways scroll, bottom tab bar, one column', async () => {

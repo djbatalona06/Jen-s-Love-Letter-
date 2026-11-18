@@ -1,6 +1,7 @@
 // The book's saved data (letters you wrote, pins, countries, bucket, goals).
 // IndexedDB first, localStorage as a fallback. Same shape as the old "Our Book".
 import { isImg, toast } from './util.js';
+import { PIN_CATS } from './pincats.js';
 
 const DB = 'love-letter-book';
 const blank = () => ({ letters: [], pins: [], countries: {}, bucket: [], goals: [] });
@@ -56,7 +57,10 @@ export function sanitize(s) {
     if (Array.isArray(L.photos)) L.photos = L.photos.filter(isImg);
     if (!L.rule || typeof L.rule !== 'object') L.rule = { type: 'none' };
   });
-  out.pins.forEach((p) => { if (p.photo && !isImg(p.photo)) delete p.photo; });
+  out.pins.forEach((p) => {
+    if (p.photo && !isImg(p.photo)) delete p.photo;
+    if (p.cat !== undefined && !PIN_CATS[p.cat]) delete p.cat;     // unknown color: falls back to Date night
+  });
   return out;
 }
 

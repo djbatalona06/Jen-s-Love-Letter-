@@ -4,8 +4,9 @@ import { $, esc, toast } from './util.js';
 import { CONFIG } from './config.js';
 import { now, previewAll } from './clock.js';
 import { readLetter, dayIndex } from './crypto.js';
-import { getSealed, requireKey, todayIndex } from './gate.js';
+import { getSealed, requireKey, todayIndex, isAdmin } from './gate.js';
 import { reveal, el } from './reveal.js';
+import { decorFor, topperSVG, themeFor } from './decor.js';
 
 const READ_KEY = 'jen-advent-read';
 let filter = 'all';
@@ -21,8 +22,9 @@ function saveRead() {
 export const readCount = () => readDays.length;
 
 // Letter N unlocks on December N (midnight, in the site's time zone) and then stays open.
+// The admin (logged in on admin.html, same tab) can open every letter any day.
 const decIndex = (day) => Math.round(Date.UTC(CONFIG.year, 11, day) / 86400000);
-export const isUnlocked = (day) => previewAll || todayIndex() >= decIndex(day);
+export const isUnlocked = (day) => previewAll || isAdmin() || todayIndex() >= decIndex(day);
 const daysUntil = (day) => decIndex(day) - todayIndex();
 
 const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -38,10 +40,14 @@ function cardHTML(L) {
   const foot = opened ? '<span class="open-btn">Read again ' + ARROW + '</span>'
     : open ? '<span class="open-btn">Open me ' + ARROW + '</span>'
     : '<span class="lockline">' + LOCK + ' Opens in ' + n + (n === 1 ? ' day' : ' days') + '</span>';
-  return '<button type="button" class="env-card ' + state + '" data-act="open-advent" data-day="' + L.day + '"' +
+  const d = decorFor(L.day);
+  const cls = ['env-card', 'fest', state, 'x-' + d.color, 's-' + d.shape, 'p-' + d.pos, d.size ? 'z-' + d.size : ''].join(' ').trim();
+  return '<button type="button" class="' + cls + '" style="--tilt:' + d.tilt + 'deg" data-act="open-advent" data-day="' + L.day + '"' +
     (open ? '' : ' aria-disabled="true"') + '>' +
-    '<span class="row"><span class="tag">' + monthDay(L.day) + '</span><span class="tag">FOR YOU</span></span>' +
-    '<h3>' + esc(L.title) + '</h3>' + foot + '</button>';
+    '<span class="face"><span class="row"><span class="tag">' + monthDay(L.day) + '</span><span class="tag">FOR YOU</span></span>' +
+    '<span class="num" aria-hidden="true">' + L.day + '</span>' +
+    '<h3>' + esc(L.title) + '</h3>' + foot + '</span>' +
+    '<span class="topper">' + topperSVG(d.topper) + '</span></button>';
 }
 
 export function renderAdvent() {
@@ -98,8 +104,8 @@ export async function openAdvent(day) {
     const poem = el('div', 'poem');
     data.poem.forEach((t) => poem.appendChild(el('p', null, t)));
     sheet.append(poem, el('p', 'signoff', sealed.signoff || 'Forever yours,\n' + CONFIG.from));
-  });
+  }, { theme: themeFor(day) });
 
-  if (!readDays.includes(day)) { readDays.push(day); saveRead(); }
+  if (!readDays.includes(day) && !isAdmin()) { readDays.push(day); saveRead(); }   // admin peeks do not count
   renderAdvent();
 }

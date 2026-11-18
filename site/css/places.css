@@ -1,15 +1,48 @@
 /* Map, bucket, goals, achievements (the old Our Book features in the new look). */
-.map { width: 100%; height: auto; display: block; background: #F4F1E6; border: 1px solid var(--line); border-radius: var(--r-card); cursor: crosshair; aspect-ratio: 2 / 1; }
-.grat { stroke: var(--line); stroke-width: .35; fill: none; }
-.grat.eq { stroke: var(--chip-line); stroke-width: .6; }
-.pin-dot { fill: var(--tab); stroke: var(--card); stroke-width: .6; cursor: pointer; }
-.pin-dot:hover, .pin-dot:focus { fill: var(--danger); outline: none; }
+/* spinning Earth header */
+.earth-hero { position: relative; margin: 24px 0 18px; border-radius: var(--r-card); overflow: hidden; background: #04070f; aspect-ratio: 1280 / 560; max-height: 340px; width: 100%; }
+.earth-video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.earth-copy { position: absolute; left: 0; bottom: 0; right: 0; padding: 18px 22px; background: linear-gradient(0deg, rgba(4, 7, 15, .75), transparent); color: #F4F1E6; }
+.earth-copy .eyebrow { color: #B9C9E8; margin: 0 0 4px; }
+.earth-copy h2 { font-size: 30px; }
+
+/* flat map + globe */
+.map-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.map-bar .seg { margin: 0; }
+.map, .globe { width: 100%; height: 460px; border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.map { background: #E8EEF0; z-index: 0; }
+.globe { background: #04070f; cursor: grab; }
+.legend { gap: 6px; }
+.legend-chip { display: inline-flex; align-items: center; gap: 6px; }
+.legend-chip .n { color: var(--muted); font-weight: 700; }
+.legend-chip[aria-pressed="false"] { opacity: .45; text-decoration: line-through; background: var(--card); }
+.legend-chip[aria-pressed="true"] { border-color: var(--c); background: var(--card); }
+.swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--c); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--c); }
+.legend-chip .swatch { background: var(--c); }
+.pop { display: flex; flex-direction: column; gap: 3px; font-family: var(--sans); min-width: 160px; }
+.pop strong { font: 600 16px var(--serif); color: var(--ink); }
+.pop .meta { margin: 0; }
+.pop-kind { align-self: flex-start; font: 800 9px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: #fff; background: var(--c); border-radius: 999px; padding: 2px 8px; }
+.pop-note { font-size: 13px; color: var(--ink); white-space: pre-wrap; }
+.pop .btn { align-self: flex-start; margin-top: 6px; }
+.leaflet-container { font-family: var(--sans); }
+.globe-tip { background: rgba(255, 253, 248, .96); color: var(--ink); padding: 8px 10px; border-radius: 8px; font: 600 12px var(--sans); max-width: 240px; box-shadow: var(--lift); }
+.globe-tip strong { font: 600 14px var(--serif); }
+@media (max-width: 809.9px) {
+  .map, .globe { height: 360px; }
+  .earth-hero { aspect-ratio: 16 / 9; }
+  .earth-copy h2 { font-size: 24px; }
+}
 .pin-row { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px 14px; margin: 8px 0; cursor: pointer; font: inherit; color: var(--ink); }
 .pin-row strong { display: block; }
 .pin-row .meta { text-transform: none; letter-spacing: 0; font-size: 12px; margin: 0; }
 .countries { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 16px; margin: 12px 0; }
 #country-q { margin: 10px 0; }
 .seg { display: flex; gap: 8px; margin-bottom: 14px; }
+
+.idea-card { background: linear-gradient(135deg, var(--card), #FBEFF1); border-color: var(--pink); }
+.idea-text { font: 600 22px/1.35 var(--serif); margin: 4px 0 12px; }
+.admin-banner { background: var(--butter); }
 
 .item { display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card); padding: 10px 14px; }
 .item .t { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }

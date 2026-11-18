@@ -1,6 +1,7 @@
 // The Bucket tab: ideas to do together, filters, and the date roulette.
 import { $, $$, esc, uid, rand, openDialog, toast } from './util.js';
 import { S, save, replaceState } from './store.js';
+import { todaysIdea } from './ideas.js';
 
 export const CAT = { date: 'Date idea', trip: 'Trip', country: 'Country', other: 'Other' };
 let cat = 'all';
@@ -82,5 +83,25 @@ export function wheelDone() {
   if (b) { b.done = true; b.u = Date.now(); }
   $('#d-wheel').close();
   toast('Done. Nice.');
+  save();
+}
+
+/* ---------- today's date idea ---------- */
+
+const ideaSaved = (t) => S.bucket.some((b) => b.text === t);
+
+export function renderIdea() {
+  const t = todaysIdea();
+  $('#idea-text').textContent = t;
+  const btn = $('#idea-save'), saved = ideaSaved(t);
+  btn.disabled = saved;
+  btn.textContent = saved ? 'In our bucket ✓' : 'Save to our bucket';
+}
+
+export function saveIdea() {
+  const t = todaysIdea();
+  if (ideaSaved(t)) return;
+  S.bucket.push({ id: uid(), created: Date.now(), u: Date.now(), text: t, cat: 'date', done: false });
+  toast('Saved to the bucket.');
   save();
 }

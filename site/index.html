@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/letters.css">
@@ -38,6 +39,7 @@
   </header>
 
   <div id="notice" class="notice wrap" hidden></div>
+  <div id="adminBanner" class="notice admin-banner wrap" hidden>Admin view: every letter opens for you today, whatever the date. Press "Lock again" to see the book the way Jen does.</div>
 
   <main class="wrap">
     <!-- LETTERS -->
@@ -60,7 +62,7 @@
       </div>
 
       <p class="label">THE ADVENT COLLECTION · 01—24</p>
-      <div id="grid" class="grid"></div>
+      <div id="grid" class="grid advent"></div>
       <p id="sealedMissing" class="empty" hidden>The letters have not been sealed yet. The admin does that once, on the admin page.</p>
 
       <div class="own">
@@ -85,20 +87,31 @@
 
     <!-- MAP -->
     <section id="tab-map" class="panel" hidden>
-      <h2 class="page-h">Our map</h2>
+      <div class="earth-hero">
+        <video id="earth" class="earth-video" src="media/earth.mp4" poster="media/earth-poster.jpg" muted loop playsinline preload="metadata" aria-hidden="true"></video>
+        <div class="earth-copy">
+          <p class="eyebrow">EVERYWHERE WE HAVE BEEN</p>
+          <h2>Our map</h2>
+        </div>
+      </div>
       <div class="seg" role="group" aria-label="Places or countries">
         <button class="chip" aria-pressed="true" data-act="map-tab" data-tab="places" type="button">Places</button>
         <button class="chip" aria-pressed="false" data-act="map-tab" data-tab="countries" type="button">Countries</button>
       </div>
 
       <div id="map-places">
-        <svg id="map" class="map" viewBox="0 0 360 180" role="img" aria-label="Dot map. Tap it to pin a place.">
-          <g id="grat"></g>
-          <g id="pins"></g>
-        </svg>
+        <div class="map-bar">
+          <div class="seg view" role="group" aria-label="Flat map or globe">
+            <button class="chip" aria-pressed="true" data-act="map-view" data-view="flat" type="button">Flat map</button>
+            <button class="chip" aria-pressed="false" data-act="map-view" data-view="globe" type="button">Globe</button>
+          </div>
+          <div id="legend" class="chips legend" role="group" aria-label="Pin colors. Tap one to hide or show it."></div>
+        </div>
+        <div id="map" class="map" role="region" aria-label="Map. Tap it to pin a place."></div>
+        <div id="globe" class="globe" role="region" aria-label="Globe. Drag to spin, tap to pin a place." hidden></div>
         <div class="toolbar">
           <button class="btn" type="button" data-act="pin-here">Pin where I am</button>
-          <span class="meta">or tap the map to pin somewhere else</span>
+          <span class="meta" id="map-hint">or tap the map to pin somewhere else</span>
         </div>
         <div id="pinList" class="plain"></div>
       </div>
@@ -114,6 +127,14 @@
     <!-- BUCKET -->
     <section id="tab-bucket" class="panel" hidden>
       <h2 class="page-h">Our bucket</h2>
+      <div class="card idea-card">
+        <p class="eyebrow">TODAY'S DATE IDEA · A NEW ONE EVERY DAY</p>
+        <p id="idea-text" class="idea-text" aria-live="polite"></p>
+        <div class="row">
+          <button class="btn solid" id="idea-save" type="button" data-act="idea-save">Save to our bucket</button>
+          <span class="meta">Tomorrow brings a new one</span>
+        </div>
+      </div>
       <div class="chips" role="group" aria-label="Filter bucket">
         <button class="chip" data-cat="all" aria-pressed="true" type="button">All</button>
         <button class="chip c-date" data-cat="date" aria-pressed="false" type="button">Date ideas</button>
@@ -263,6 +284,7 @@
       </div>
       <label class="field"><span>Name</span><input type="text" name="title" maxlength="80" required placeholder="The first real dinner"></label>
       <label class="field"><span>Day</span><input type="date" name="day" required></label>
+      <label class="field"><span>Kind (the pin color)</span><select name="cat"></select></label>
       <label class="field"><span>Note</span><textarea name="note" maxlength="500" placeholder="What made it good"></textarea></label>
       <label class="field"><span>Photo (optional)</span><input type="file" name="photo" accept="image/*"></label>
       <div class="row">
@@ -298,6 +320,7 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
+  <script src="vendor/leaflet/leaflet.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

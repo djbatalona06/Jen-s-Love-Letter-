@@ -1,11 +1,11 @@
 // Wires everything together: tabs, clicks, forms, and the first load.
 import { $, $$, toast } from './util.js';
 import { load, onChange, exportBook, importFile } from './store.js';
-import { loadSealed, lockNow, onLockChange, hasKey } from './gate.js';
+import { loadSealed, lockNow, onLockChange, hasKey, isAdmin } from './gate.js';
 import { renderAdvent, setFilter, archiveAdvent, openAdvent } from './letters.js';
 import { renderOwn, archiveOwn, startComposer, saveLetter, onRuleChange, geoIntoLetter, openOwn, checkUnlocks } from './composer.js';
-import { buildGraticule, setMapTab, renderPins, renderCountries, toggleCountry, pinHere, fillFormHere, savePlace, placeDetail, onMapClick } from './places.js';
-import { renderBucket, setCat, addItem, toggleDone, removeItem, spin, wheelDone } from './bucket.js';
+import { setMapTab, setMapView, onMapShown, onResize, toggleCat, fillCatSelect, renderPins, renderCountries, toggleCountry, pinHere, fillFormHere, savePlace, placeDetail } from './places.js';
+import { renderBucket, renderIdea, saveIdea, setCat, addItem, toggleDone, removeItem, spin, wheelDone } from './bucket.js';
 import { renderUs, addGoal, toggleGoal, deleteGoal, askNotifications, setSnow, restoreSnow, snowIsOn, primeAchievements, announceAchievements } from './us.js';
 import { breakSeal, deleteFromReveal } from './reveal.js';
 
@@ -24,13 +24,17 @@ function render() {
   renderPins();
   renderCountries();
   renderBucket();
+  renderIdea();
   renderUs();
   announceAchievements();
 }
 
 function renderLock(open) {
-  $('#lockStatus').textContent = open ? 'Unlocked for this visit' : 'Locked';
+  $('#lockStatus').textContent = open ? (isAdmin() ? 'Admin: everything unlocked' : 'Unlocked for this visit') : 'Locked';
   $('#lockBtn').hidden = !open;
+  $('#adminBanner').hidden = !isAdmin();
+  renderAdvent();
+  renderOwn();
 }
 
 /* ---------- tabs ---------- */
@@ -41,6 +45,18 @@ function showTab(name) {
     if (t.dataset.tab === name) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
   });
   window.scrollTo(0, 0);
+  playEarth(name === 'map');
+  if (name === 'map') onMapShown();
+}
+
+// The spinning Earth video plays only while the Map tab is open, and never for
+// people who asked their device for less motion.
+const stillMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function playEarth(on) {
+  const v = $('#earth');
+  if (!v) return;
+  if (on && !stillMotion) v.play().catch(() => { /* autoplay blocked: the poster stays */ });
+  else v.pause();
 }
 
 /* ---------- events ---------- */
@@ -54,6 +70,9 @@ const actions = {
   'delete-letter': () => deleteFromReveal(),
   'close-dialog': (t) => { const d = t.closest('dialog'); if (d) d.close(); },
   'map-tab': (t) => setMapTab(t.dataset.tab),
+  'map-view': (t) => setMapView(t.dataset.view),
+  'pin-cat': (t) => toggleCat(t.dataset.cat),
+  'idea-save': () => saveIdea(),
   'pin-here': () => pinHere(),
   'pin-here-form': () => fillFormHere(),
   'pin-detail': (t) => placeDetail(t.dataset.id),
@@ -103,20 +122,20 @@ document.addEventListener('change', (e) => {
 document.addEventListener('input', (e) => { if (e.target.id === 'country-q') renderCountries(); });
 
 $$('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
-$('#map').addEventListener('click', (e) => onMapClick(e, $('#map')));
 $('#letter-form').addEventListener('submit', saveLetter);
 $('#place-form').addEventListener('submit', savePlace);
 $('#bucket-form').addEventListener('submit', addItem);
 $('#goal-form').addEventListener('submit', addGoal);
 $('#lockBtn').addEventListener('click', () => { lockNow(); toast('Locked again.'); });
 onLockChange(renderLock);
+window.addEventListener('resize', onResize);
 onChange(render);
 
 /* ---------- start ---------- */
 
 (async function boot() {
   restoreSnow();
-  buildGraticule();
+  fillCatSelect();
   setMapTab('places');
   await load();
   primeAchievements();
@@ -124,6 +143,6 @@ onChange(render);
   renderLock(hasKey());
   render();
   checkUnlocks();
-  setInterval(() => { checkUnlocks(); renderAdvent(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUnlocks(); renderAdvent(); } });
+  setInterval(() => { checkUnlocks(); renderAdvent(); renderIdea(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUnlocks(); renderAdvent(); renderIdea(); } });
 })();

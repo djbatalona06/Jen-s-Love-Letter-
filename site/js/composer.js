@@ -2,7 +2,7 @@
 // advent letters, so they need the PIN. They can also wait for a date, a place or a goal.
 import { $, $$, esc, uid, fmtDay, fmtWhen, fmtDist, distance, downscale, here, isImg, openDialog, toast, info } from './util.js';
 import { S, save, replaceState } from './store.js';
-import { requireKey } from './gate.js';
+import { requireKey, isAdmin } from './gate.js';
 import { encryptJSON, decryptJSON } from './crypto.js';
 import { reveal, el } from './reveal.js';
 
@@ -37,7 +37,7 @@ export function checkUnlocks() {
 }
 
 function cardHTML(L) {
-  const state = L.openedAt ? 'opened' : evalUnlock(L) ? 'ready' : 'locked';
+  const state = L.openedAt ? 'opened' : (evalUnlock(L) || isAdmin()) ? 'ready' : 'locked';
   const foot = L.openedAt ? 'Opened ' + fmtDay(L.openedAt) : state === 'ready' ? 'Open me →' : (L.hideRule ? 'Keep going.' : ruleText(L));
   return '<button type="button" class="env-card ' + state + '" data-act="open-own" data-id="' + esc(L.id) + '">' +
     '<span class="row"><span class="tag">WRITTEN ' + esc(fmtDay(L.created).toUpperCase()) + '</span><span class="tag">US</span></span>' +
@@ -146,7 +146,7 @@ export async function openOwn(id) {
   checkUnlocks();
   const L = S.letters.find((x) => x.id === id);
   if (!L) return;
-  if (!evalUnlock(L)) {
+  if (!evalUnlock(L) && !isAdmin()) {          // the admin may peek at any letter
     const actions = L.rule.type === 'place' ? [{ label: 'I’m here', kind: 'solid', run: () => imHere(L.id) }] : [];
     info({ title: 'Still sealed', text: L.hideRule ? 'Keep going. It opens when its time comes.' : ruleText(L), actions });
     return;
@@ -181,6 +181,6 @@ export async function openOwn(id) {
       save();
     }
   });
-  if (!L.openedAt) L.openedAt = now();
+  if (!L.openedAt && !isAdmin()) L.openedAt = now();   // an admin peek does not count as opened
   save();
 }
