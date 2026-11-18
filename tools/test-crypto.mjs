@@ -1,4 +1,4 @@
-// Run with: node --test tools/
+// Run with: node --test tools/test-*.mjs
 // Uses a tiny iteration count so the tests are quick. Every PIN here is made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
