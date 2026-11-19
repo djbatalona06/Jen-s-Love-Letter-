@@ -1,7 +1,18 @@
 # Cloudflare Workers with static assets: the site is plain files in ./site.
-# No server code, no database. The name must match the project name in Cloudflare.
+# A tiny Worker (worker/index.js) answers only /api/sync, which keeps the two phones in step,
+# backed by one D1 database. The name must match the project name in Cloudflare.
 name = "jen-s-love-letter"
+main = "worker/index.js"
 compatibility_date = "2026-11-16"
 
 [assets]
 directory = "./site"
+binding = "ASSETS"
+
+# Sync storage. The Worker creates its table the first time it runs; the same SQL is in
+# migrations/0001_items.sql for `npx wrangler d1 migrations apply jen-s-love-letter --remote`.
+[[d1_databases]]
+binding = "DB"
+database_name = "jen-s-love-letter"
+database_id = "07a5a2fb-9c00-423a-bf01-ec1469956eaa"
+migrations_dir = "migrations"

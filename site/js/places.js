@@ -1,16 +1,19 @@
-// The Map tab: a real map (Leaflet) or a 3D globe for pins, plus the 195-country checklist.
-// Pins are color-coded by kind (see pincats.js) and each one can carry a note.
+// The Map tab: a 3D globe (the main view) or a flat map (street or satellite) for pins,
+// plus the 195-country checklist. Pins are color-coded by kind (pincats.js) and carry a note.
 import { $, $$, esc, uid, fmtDay, localISO, downscale, here, isImg, openDialog, toast } from './util.js';
-import { S, save, replaceState } from './store.js';
+import { S, save, remove } from './store.js';
 import { COUNTRIES } from './countries.js';
 import { PIN_CATS, catOf, colorOf } from './pincats.js';
 import { showGlobe, drawGlobe, resizeGlobe } from './globe.js';
 
-export const countryCount = () => COUNTRIES.filter((c) => S.countries[c]).length;
+const visited = () => new Set(S.countries.map((c) => c.id));
+export const countryCount = () => { const v = visited(); return COUNTRIES.filter((c) => v.has(c)).length; };
 
-let map = null;            // the Leaflet map, made the first time the Map tab opens
+let map = null;            // the Leaflet map, made the first time the flat view opens
 let layer = null;          // the group that holds the pin markers
-let view = 'flat';         // 'flat' or 'globe'
+let view = 'globe';        // 'globe' (the main view) or 'flat'
+let base = 'street';       // flat map look: 'street' or 'satellite'
+const tiles = {};          // the two Leaflet tile layers, made once
 const hiddenCats = new Set();
 
 const visiblePins = () => S.pins.filter((p) => !hiddenCats.has(catOf(p)));
@@ -29,6 +32,7 @@ export function setMapView(v) {
   $$('[data-act=map-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
   $('#map').hidden = v !== 'flat';
   $('#globe').hidden = v !== 'globe';
+  $('#baseSeg').hidden = v !== 'flat';
   $('#map-hint').textContent = v === 'flat' ? 'or tap the map to pin somewhere else' : 'or tap the globe to pin somewhere else';
   onMapShown();
 }
@@ -52,17 +56,32 @@ export function onResize() {
 function initMap() {
   if (!window.L) { $('#map').innerHTML = '<p class="empty">The map could not load.</p>'; return; }
   map = window.L.map('map', { worldCopyJump: true, minZoom: 2, zoomControl: true }).setView([25, 0], 2);
-  window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  tiles.street = window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     // The site sends no Referer by default (_headers), but OpenStreetMap's tile servers
     // require one, so the tiles alone send the site's address (never the full page path).
     referrerPolicy: 'strict-origin-when-cross-origin',
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-  }).addTo(map);
+  });
+  // Satellite: EOX Sentinel-2 cloudless 2024. Free for non-commercial sites (CC BY-NC-SA 4.0)
+  // as long as this credit is shown. Sharp to about street level, then Leaflet enlarges it.
+  tiles.satellite = window.L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg', {
+    maxZoom: 19, maxNativeZoom: 14,
+    attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless - https://s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)'
+  });
+  tiles[base].addTo(map);
   layer = window.L.layerGroup().addTo(map);
   map.on('click', (e) => openPlaceForm({ lat: e.latlng.lat, lng: e.latlng.wrap().lng }));
   drawMarkers();
   if (S.pins.length) map.fitBounds(window.L.latLngBounds(S.pins.map((p) => [p.lat, p.lng])).pad(0.3), { maxZoom: 6 });
+}
+
+// Street map or satellite pictures on the flat map.
+export function setBase(b) {
+  const next = b === 'satellite' ? 'satellite' : 'street';
+  if (map && next !== base) { map.removeLayer(tiles[base]); tiles[next].addTo(map); }
+  base = next;
+  $$('[data-act=map-base]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.base === base)));
 }
 
 function popupHTML(p) {
@@ -117,13 +136,16 @@ export function renderCountries() {
   const q = $('#country-q').value.trim().toLowerCase();
   $('#countryCount').textContent = countryCount() + ' of ' + COUNTRIES.length + ' visited';
   const list = COUNTRIES.filter((c) => c.toLowerCase().includes(q));
+  const v = visited();
   $('#countryList').innerHTML = list.length
-    ? list.map((c) => '<label class="check"><input type="checkbox" data-chg="country" data-name="' + esc(c) + '"' + (S.countries[c] ? ' checked' : '') + '><span>' + esc(c) + '</span></label>').join('')
+    ? list.map((c) => '<label class="check"><input type="checkbox" data-chg="country" data-name="' + esc(c) + '"' + (v.has(c) ? ' checked' : '') + '><span>' + esc(c) + '</span></label>').join('')
     : '<p class="empty">No match.</p>';
 }
 
 export function toggleCountry(name, on) {
-  if (on) S.countries[name] = true; else delete S.countries[name];
+  if (!on) { remove('country', name); return; }
+  if (!S.countries.some((c) => c.id === name)) S.countries.push({ id: name, u: Date.now() });
+  delete S.gone['country:' + name];
   save();
 }
 
@@ -208,9 +230,8 @@ export function placeDetail(id) {
   };
   $('#pv-del').onclick = () => {
     if (!confirm('Delete this pin?')) return;
-    replaceState({ ...S, pins: S.pins.filter((x) => x.id !== id) });
     $('#d-place-view').close();
-    save();
+    remove('pin', id);
   };
   openDialog($('#d-place-view'));
 }

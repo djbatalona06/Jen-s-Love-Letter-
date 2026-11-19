@@ -1,4 +1,4 @@
-/* Letters tab: hero, cards, archive, the envelope reveal and the paper, snow. */
+/* Letters tab: hero, cards, archive, the envelope reveal and the paper. */
 .hero { padding: 40px 0 20px; }
 .hero h1 { font-size: var(--h1); line-height: 1.1; margin: 0 0 12px; max-width: 14em; }
 .hero .sub { font-size: var(--h2); margin: 0 0 14px; }
@@ -99,6 +99,18 @@ dialog.reveal::backdrop { background: var(--bg); }
 .s-arch .face { border-radius: 50% 50% 18px 18px / 30% 30% 18px 18px; padding-top: 64px; align-items: center; text-align: center; }
 .s-arch .row { justify-content: center; gap: 12px; }
 .s-arch .open-btn, .s-arch .lockline { align-self: center; }
+/* gingerbread house: a pointed roof with an icing line, words sit in the walls */
+.s-gingerbread-house .face { border-radius: 4px 4px 14px 14px; padding-top: 70px; text-align: center; align-items: center;
+  clip-path: polygon(50% 0, 100% 34%, 100% 100%, 0 100%, 0 34%); }
+.s-gingerbread-house .face::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, #FFFDF8 0 9px, #F7D6DC 9px 13px);
+  clip-path: polygon(50% 0, 100% 34%, 100% calc(34% + 9px), 50% 9px, 0 calc(34% + 9px), 0 34%); }
+.s-gingerbread-house .row { justify-content: center; gap: 12px; }
+.s-gingerbread-house .open-btn, .s-gingerbread-house .lockline { align-self: center; }
+.s-gingerbread-house .face, .s-gingerbread-house.p-tl .face, .s-gingerbread-house.p-tr .face { min-height: 210px; padding-top: 92px; }
+/* on a house, the topper always sits on the roof's peak */
+.s-gingerbread-house .topper, .s-gingerbread-house.p-tl .topper, .s-gingerbread-house.p-tr .topper { left: 50%; right: auto; top: -34px; margin-left: -30px; transform: none; }
+.s-gingerbread-house.z-big .topper { margin-left: -44px; top: -50px; }
 
 /* sizes */
 .z-wide { grid-column: span 2; }
@@ -107,6 +119,15 @@ dialog.reveal::backdrop { background: var(--bg); }
 .z-wide h3, .z-tall h3 { font-size: 25px; }
 .z-big h3 { font-size: 34px; }
 .z-big .num, .z-tall .num { font-size: 150px; bottom: -24px; }
+
+/* extras: little things drawn inside the card, behind the words */
+.fest .face > .row { position: relative; }
+.extras { position: absolute; inset: 0; pointer-events: none; }
+.ex-snow { position: absolute; inset: 0; opacity: .55;
+  background: radial-gradient(circle, #fff 0 1.6px, transparent 2.3px) 0 0 / 22px 22px, radial-gradient(circle, #fff 0 1.1px, transparent 1.8px) 11px 13px / 22px 22px; }
+.ex-star { position: absolute; width: 16px; height: 16px; color: #F2C94C; opacity: .9; }
+.ex-star svg { display: block; width: 100%; height: 100%; }
+.ex-star.s1 { left: 10%; bottom: 22%; } .ex-star.s2 { right: 12%; top: 40%; width: 12px; height: 12px; } .ex-star.s3 { left: 46%; bottom: 8%; width: 10px; height: 10px; }
 
 /* toppers: little drawings on a corner */
 .topper { position: absolute; width: 60px; height: 60px; z-index: 2; pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .2)); }
@@ -124,12 +145,6 @@ dialog.reveal::backdrop { background: var(--bg); }
   .fest:hover .topper, .fest:focus-visible .topper { animation: bob .7s ease; }
 }
 @keyframes bob { 40% { translate: 0 -7px; } 70% { translate: 0 1px; } }
-
-/* optional snow (off by default, never moves for people who ask for less motion) */
-.snow { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
-.snow i { position: absolute; top: -10px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px var(--chip-line); opacity: .8; animation: fall linear infinite; }
-@keyframes fall { to { transform: translateY(105vh) translateX(30px); } }
-@media (prefers-reduced-motion: reduce) { .snow { display: none; } }
 
 @media (max-width: 1199.9px) { .grid { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 809.9px) {

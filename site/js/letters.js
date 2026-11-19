@@ -4,22 +4,15 @@ import { $, esc, toast } from './util.js';
 import { CONFIG } from './config.js';
 import { now, previewAll } from './clock.js';
 import { readLetter, dayIndex } from './crypto.js';
-import { getSealed, requireKey, todayIndex, isAdmin } from './gate.js';
+import { getSealed, requireKey, todayIndex, isAdmin, hasKey, hasAdminBox } from './gate.js';
 import { reveal, el } from './reveal.js';
-import { decorFor, topperSVG, themeFor } from './decor.js';
+import { decorFor, topperSVG, themeFor, lookClasses, extrasHTML } from './decor.js';
+import { S, save } from './store.js';
 
-const READ_KEY = 'jen-advent-read';
 let filter = 'all';
-let readDays = loadRead();
 
-function loadRead() {
-  try { return JSON.parse(localStorage.getItem(READ_KEY)) || []; } catch (e) { return []; }
-}
-function saveRead() {
-  try { localStorage.setItem(READ_KEY, JSON.stringify(readDays)); } catch (e) { /* blocked, that is fine */ }
-}
-
-export const readCount = () => readDays.length;
+// Which letters were opened lives in the book (S.reads), so it syncs to the other phone.
+const isRead = (day) => S.reads.some((r) => r.day === day);
 
 // Letter N unlocks on December N (midnight, in the site's time zone) and then stays open.
 // The admin (logged in on admin.html, same tab) can open every letter any day.
@@ -33,7 +26,7 @@ const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const monthDay = (day) => 'DECEMBER ' + String(day).padStart(2, '0');
 
 function cardHTML(L) {
-  const opened = readDays.includes(L.day);
+  const opened = isRead(L.day);
   const open = isUnlocked(L.day);
   const state = opened ? 'opened' : open ? 'ready' : 'locked';
   const n = daysUntil(L.day);
@@ -41,13 +34,13 @@ function cardHTML(L) {
     : open ? '<span class="open-btn">Open me ' + ARROW + '</span>'
     : '<span class="lockline">' + LOCK + ' Opens in ' + n + (n === 1 ? ' day' : ' days') + '</span>';
   const d = decorFor(L.day);
-  const cls = ['env-card', 'fest', state, 'x-' + d.color, 's-' + d.shape, 'p-' + d.pos, d.size ? 'z-' + d.size : ''].join(' ').trim();
+  const cls = 'env-card fest ' + state + ' ' + lookClasses(d);
   return '<button type="button" class="' + cls + '" style="--tilt:' + d.tilt + 'deg" data-act="open-advent" data-day="' + L.day + '"' +
     (open ? '' : ' aria-disabled="true"') + '>' +
-    '<span class="face"><span class="row"><span class="tag">' + monthDay(L.day) + '</span><span class="tag">FOR YOU</span></span>' +
+    '<span class="face">' + extrasHTML(d) + '<span class="row"><span class="tag">' + monthDay(L.day) + '</span><span class="tag">FOR YOU</span></span>' +
     '<span class="num" aria-hidden="true">' + L.day + '</span>' +
     '<h3>' + esc(L.title) + '</h3>' + foot + '</span>' +
-    '<span class="topper">' + topperSVG(d.topper) + '</span></button>';
+    '<span class="topper" data-topper="' + esc(d.topper) + '">' + topperSVG(d.topper) + '</span></button>';
 }
 
 export function renderAdvent() {
@@ -56,11 +49,12 @@ export function renderAdvent() {
   $('#sealedMissing').hidden = !!sealed;
   if (!sealed) { grid.innerHTML = ''; }
   else {
-    const list = sealed.letters.filter((L) => filter === 'all' || (isUnlocked(L.day) && !readDays.includes(L.day)));
+    const list = sealed.letters.filter((L) => filter === 'all' || (isUnlocked(L.day) && !isRead(L.day)));
     grid.innerHTML = list.length ? list.map(cardHTML).join('') : '<p class="empty">Nothing is ready yet. Soon.</p>';
   }
   const total = sealed ? sealed.letters.length : CONFIG.total;
-  $('#counter').textContent = readDays.length + ' / ' + total + ' opened';
+  const n = sealed ? sealed.letters.filter((L) => isRead(L.day)).length : 0;
+  $('#counter').textContent = n + ' / ' + total + ' opened';
 }
 
 export function setFilter(f) {
@@ -72,7 +66,7 @@ export function setFilter(f) {
 export function archiveAdvent() {
   const sealed = getSealed();
   if (!sealed) return [];
-  return sealed.letters.filter((L) => readDays.includes(L.day))
+  return sealed.letters.filter((L) => isRead(L.day))
     .map((L) => '<button type="button" class="chip" data-act="open-advent" data-day="' + L.day + '">Dec ' + L.day + ' · ' + esc(L.title) + '</button>');
 }
 
@@ -80,6 +74,8 @@ export async function openAdvent(day) {
   const sealed = getSealed();
   if (!sealed) return;
   const card = document.querySelector('.env-card[data-day="' + day + '"]');
+  // On the admin's own browser a date-locked letter asks for the PIN: the admin PIN opens it.
+  if (!isUnlocked(day) && hasAdminBox() && !hasKey()) await requireKey();
   if (!isUnlocked(day)) {
     const n = daysUntil(day);
     toast('Letter ' + day + ' opens in ' + n + (n === 1 ? ' day.' : ' days.'));
@@ -106,6 +102,9 @@ export async function openAdvent(day) {
     sheet.append(poem, el('p', 'signoff', sealed.signoff || 'Forever yours,\n' + CONFIG.from));
   }, { theme: themeFor(day) });
 
-  if (!readDays.includes(day) && !isAdmin()) { readDays.push(day); saveRead(); }   // admin peeks do not count
+  if (!isRead(day) && !isAdmin()) {                                   // admin peeks do not count
+    S.reads.push({ id: 'day-' + day, day, openedAt: Date.now(), u: Date.now() });
+    save();
+  }
   renderAdvent();
 }

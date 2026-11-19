@@ -1,16 +1,21 @@
-// The book's saved data (letters you wrote, pins, countries, bucket, goals).
-// IndexedDB first, localStorage as a fallback. Same shape as the old "Our Book".
+// The book's saved data (letters you wrote, pins, countries, bucket, which advent letters
+// were opened). IndexedDB first, localStorage as a fallback. sync.js keeps two devices in step.
 import { isImg, toast } from './util.js';
 import { PIN_CATS } from './pincats.js';
+import { removeItem } from './merge.js';
 
 const DB = 'love-letter-book';
-const blank = () => ({ letters: [], pins: [], countries: {}, bucket: [], goals: [] });
+const OLD_READ = 'jen-advent-read';       // where "opened" advent letters lived before sync
+// countries: [{id: name, u}]. reads: [{id: 'day-5', day: 5, openedAt, u}]. gone: tombstones.
+const blank = () => ({ letters: [], pins: [], countries: [], bucket: [], reads: [], gone: {} });
 
 export const S = blank();                 // the live state; changed in place
 const listeners = [];
+const savedListeners = [];
 let saveT = 0;
 
 export const onChange = (fn) => listeners.push(fn);
+export const onSaved = (fn) => savedListeners.push(fn);   // fn(fromSync)
 const emit = () => listeners.forEach((fn) => fn());
 
 let dbp = null;
@@ -47,15 +52,24 @@ function writeStore(obj) {
   });
 }
 
+const num = (x) => (typeof x === 'number' && isFinite(x) ? x : 0);
+
 export function sanitize(s) {
+  s = s && typeof s === 'object' ? s : {};
   const arr = (x) => (Array.isArray(x) ? x.filter((i) => i && typeof i === 'object' && typeof i.id === 'string') : []);
   const out = {
-    letters: arr(s.letters), pins: arr(s.pins), bucket: arr(s.bucket), goals: arr(s.goals),
-    countries: (s.countries && typeof s.countries === 'object') ? s.countries : {}
+    letters: arr(s.letters), pins: arr(s.pins), bucket: arr(s.bucket),
+    reads: arr(s.reads).filter((r) => Number.isInteger(r.day) && r.day >= 1 && r.day <= 31),
+    countries: [], gone: {}
   };
+  // countries used to be {name: true}; now a list, so a "not visited any more" can sync too
+  if (Array.isArray(s.countries)) out.countries = arr(s.countries);
+  else if (s.countries && typeof s.countries === 'object') out.countries = Object.keys(s.countries).filter((k) => s.countries[k]).map((id) => ({ id, u: 0 }));
+  if (s.gone && typeof s.gone === 'object') Object.keys(s.gone).forEach((k) => { if (/^[a-z]+:/.test(k)) out.gone[k] = num(s.gone[k]); });
   out.letters.forEach((L) => {
     if (Array.isArray(L.photos)) L.photos = L.photos.filter(isImg);
     if (!L.rule || typeof L.rule !== 'object') L.rule = { type: 'none' };
+    if (L.rule.type === 'goal') L.rule = { type: 'none' };      // goals are gone: these now open with the PIN
   });
   out.pins.forEach((p) => {
     if (p.photo && !isImg(p.photo)) delete p.photo;
@@ -69,62 +83,32 @@ export function replaceState(next) {
   Object.assign(S, next);
 }
 
-// Save soon, and tell every screen to redraw.
-export function save() {
+// Save soon, and tell every screen to redraw. fromSync: the change came from the other device.
+export function save(fromSync = false) {
   emit();
+  savedListeners.forEach((fn) => fn(fromSync));
   clearTimeout(saveT);
   saveT = setTimeout(() => writeStore(S), 120);
 }
 
+// Delete something in a way that also deletes it on the other device.
+export function remove(kind, id) {
+  removeItem(S, kind, id);
+  save();
+}
+
 export async function load() {
   const stored = await readStore();
-  replaceState(stored && typeof stored === 'object' ? sanitize(stored) : blank());
+  replaceState(sanitize(stored));
+  // Opened advent letters used to be kept apart, on this device only. Move them into the book.
+  try {
+    const old = JSON.parse(localStorage.getItem(OLD_READ) || '[]');
+    if (Array.isArray(old) && old.length) {
+      old.filter((d) => Number.isInteger(d) && !S.reads.some((r) => r.day === d))
+        .forEach((d) => S.reads.push({ id: 'day-' + d, day: d, openedAt: Date.now(), u: Date.now() }));
+      await writeStore(S);
+      localStorage.removeItem(OLD_READ);
+    }
+  } catch (e) { /* storage blocked: nothing to move */ }
   emit();
-}
-
-/* ---------- backup: save and open a book file ---------- */
-
-export function exportBook() {
-  const blob = new Blob([JSON.stringify({ app: 'love-letter-book', v: 2, exported: new Date().toISOString(), state: S }, null, 2)],
-    { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'our-book.json';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
-
-// Newer edit wins; the earliest open/unlock time wins. Deletes do not travel.
-export function mergeLists(a, b) {
-  const m = new Map(a.map((x) => [x.id, x]));
-  b.forEach((y) => {
-    const x = m.get(y.id);
-    if (!x) { m.set(y.id, y); return; }
-    const merged = Object.assign({}, (y.u || 0) > (x.u || 0) ? y : x);
-    ['unlockedAt', 'openedAt'].forEach((k) => {
-      if (x[k] || y[k]) merged[k] = Math.min(x[k] || Infinity, y[k] || Infinity);
-    });
-    m.set(y.id, merged);
-  });
-  return Array.from(m.values());
-}
-
-export function importFile(file) {
-  if (!file) return;
-  file.text().then((txt) => {
-    const parsed = JSON.parse(txt);
-    if (!parsed || parsed.app !== 'love-letter-book' || !parsed.state) { toast('That file is not a book.'); return; }
-    const other = sanitize(parsed.state);
-    replaceState({
-      letters: mergeLists(S.letters, other.letters),
-      pins: mergeLists(S.pins, other.pins),
-      bucket: mergeLists(S.bucket, other.bucket),
-      goals: mergeLists(S.goals, other.goals),
-      countries: Object.assign({}, other.countries, S.countries)
-    });
-    toast('Book merged.');
-    save();
-  }).catch(() => toast('Could not read that file.'));
 }

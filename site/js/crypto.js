@@ -118,12 +118,8 @@ export async function openVault(adminPin, vault) {
 // plain: [{day, title, quote, body[], poem[]}]. Produces the public file.
 // One wrap per day for `count` days starting at `startDay`. onProgress(done, total).
 export async function sealLetters({ S, K, plain, startDay, count = 730, iter = DEFAULT_ITER, tz, hello, signoff, onProgress }) {
-  const kKey = await keyFromBytes(K);
   const letters = [];
-  for (const L of plain) {
-    const box = await seal(kKey, enc.encode(JSON.stringify({ quote: L.quote, body: L.body, poem: L.poem })), 'letter|' + L.day);
-    letters.push({ day: L.day, title: L.title, ...box });
-  }
+  for (const L of plain) letters.push(await sealOneLetter(K, L.day, L));
   const wraps = [];
   for (let i = 0; i < count; i++) {
     const d = startDay + i;
@@ -135,6 +131,13 @@ export async function sealLetters({ S, K, plain, startDay, count = 730, iter = D
     if (onProgress && (i % 10 === 9 || i === count - 1)) onProgress(i + 1, count);
   }
   return { v: 1, iter, tz, startDay, count, hello, signoff, letters, wraps };
+}
+
+// Seal one advent letter with K. Used by the admin letter editor: K does not change, so
+// the day wraps stay valid and only this one entry of letters.sealed.json is replaced.
+export async function sealOneLetter(K, day, L) {
+  const box = await seal(await keyFromBytes(K), enc.encode(JSON.stringify({ quote: L.quote, body: L.body, poem: L.poem })), 'letter|' + day);
+  return { day, title: L.title, ...box };
 }
 
 // Try the typed PIN against today's wrap, then yesterday's (so a PIN handed out late in
@@ -162,4 +165,57 @@ export async function readLetter(K, entry) {
 // How many days of rotating PINs are still sealed after `today`.
 export function daysLeft(sealed, today) {
   return sealed.startDay + sealed.count - today;
+}
+
+// ---------- the admin's remembered key (this browser only) ----------
+
+// K locked with the admin PIN, so the admin can unlock the book in any tab of this browser
+// by typing the admin PIN. The PIN itself is never stored. Same strength as vault.json.
+export async function packAdminKey(K, adminPin, iter = DEFAULT_ITER) {
+  if (!isValidAdminPin(adminPin)) throw new Error('Admin PIN must be 4 to 8 digits.');
+  const salt = rnd(16);
+  const box = await seal(await keyFromPin(adminPin, salt, iter), K, 'admin-key');
+  return { v: 1, iter, salt: b64(salt), ...box };
+}
+
+// Throws when the PIN is wrong.
+export async function openAdminKey(adminPin, box) {
+  return unseal(await keyFromPin(adminPin, unb64(box.salt), box.iter), box, 'admin-key');
+}
+
+// ---------- sync between the two devices ----------
+
+// The link code decides WHERE the book lives on the server (a hash of it is the password).
+// K decides who can READ it: every item is encrypted with a key made from K, so the server
+// only ever holds scrambled text.
+export async function syncToken(code) {
+  return hex(new Uint8Array(await subtle.digest('SHA-256', enc.encode('auth|' + code))));
+}
+
+export async function syncKeys(K) {
+  const base = await subtle.importKey('raw', K, 'HKDF', false, ['deriveKey']);
+  const hk = (info) => ({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('our-book-sync'), info: enc.encode(info) });
+  return {
+    enc: await subtle.deriveKey(hk('sync-enc'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
+    mac: await subtle.deriveKey(hk('sync-mac'), base, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign'])
+  };
+}
+
+// The server-side name of one item: a keyed hash, so not even "which country" leaks.
+export async function itemKey(keys, kind, id) {
+  return hex(new Uint8Array(await subtle.sign('HMAC', keys.mac, enc.encode(kind + '|' + id))));
+}
+
+export async function sealItem(keys, key, value) {
+  return JSON.stringify(await seal(keys.enc, enc.encode(JSON.stringify(value)), key));
+}
+
+export async function openItem(keys, key, blob) {
+  return JSON.parse(dec.decode(await unseal(keys.enc, JSON.parse(blob), key)));
+}
+
+function hex(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += bytes[i].toString(16).padStart(2, '0');
+  return s;
 }

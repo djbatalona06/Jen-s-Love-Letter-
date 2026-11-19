@@ -1,5 +1,6 @@
 // Opens the REAL website in a robot browser and checks that everything works there:
-// letters, the map (with real map tiles), the Earth video, the globe, today's idea, admin page.
+// letters, the globe, the map (street and satellite tiles), the Earth video, today's idea,
+// the sync server, the admin page. Also tells you if Cloudflare is still serving an old build.
 // Run: node tools/check-live.mjs [url]     (default: the live site)
 // Needs Playwright. It only reads the site; it never logs in or changes anything.
 import { createRequire } from 'node:module';
@@ -31,6 +32,15 @@ await check('home page loads with its safety headers', async () => {
   }
 });
 
+await check('this is the newest build (Map, idea card, sync; no Us tab)', async () => {
+  const html = await page.content();
+  ['id="idea-text"', 'id="globe"', 'id="earth"', 'id="syncStatus"', 'data-act="map-base"'].forEach((k) =>
+    must(html.includes(k), 'missing ' + k + ': Cloudflare is serving an OLD build (see README, "Deploy")'));
+  must(!html.includes('data-tab="us"'), 'the Us tab is still there: Cloudflare is serving an OLD build');
+  const js = await (await page.request.get(BASE + '/js/bucket.js')).text();
+  must(js.includes('todaysIdea'), 'bucket.js is old');
+});
+
 await check('24 sealed letters show, each with its own topper', async () => {
   await page.waitForSelector('#grid .env-card.fest');
   must(await page.locator('#grid .env-card.fest').count() === 24, 'not 24 cards');
@@ -43,25 +53,45 @@ await check('Map: the Earth video plays', async () => {
   await page.waitForFunction(() => { const v = document.querySelector('#earth'); return v && v.readyState >= 2; });
 });
 
-await check('Map: Leaflet draws real map tiles', async () => {
+await check('Map: the 3D globe comes first', async () => {
+  await page.waitForSelector('#globe canvas', { timeout: 30000 });
+  must(!(await page.isVisible('#map')), 'the flat map shows first');
+});
+
+await check('Map: Leaflet draws real street tiles, then satellite tiles', async () => {
+  await page.click('[data-act=map-view][data-view=flat]');
   await page.waitForSelector('#map.leaflet-container');
-  if (isLocal) return;                                   // tiles come from the internet; skip on a local copy
+  if (isLocal) {                                         // tiles come from the internet; just flip the toggle locally
+    await page.click('[data-act=map-base][data-base=satellite]');
+    await page.waitForSelector('#map img.leaflet-tile[src*="eox.at"]', { state: 'attached' });
+    await page.click('[data-act=map-base][data-base=street]');
+    return;
+  }
   await page.waitForFunction(() => [...document.querySelectorAll('#map img.leaflet-tile')]
     .some((i) => i.complete && i.naturalWidth > 0), null, { timeout: 30000 });
+  await page.click('[data-act=map-base][data-base=satellite]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#map img.leaflet-tile')]
+    .some((i) => /eox\.at/.test(i.src) && i.complete && i.naturalWidth > 0), null, { timeout: 30000 });
+  await page.click('[data-act=map-base][data-base=street]');
 });
 
 await check('Map: the color legend shows all 5 pin kinds', async () => {
   must(await page.locator('#legend .legend-chip').count() === 5, 'legend is not 5 chips');
 });
 
-await check('Map: the 3D globe loads', async () => {
+await check('Map: back to the globe', async () => {
   await page.click('[data-act=map-view][data-view=globe]');
-  await page.waitForSelector('#globe canvas', { timeout: 30000 });
+  must(await page.isVisible('#globe canvas'), 'globe did not come back');
 });
 
 await check("Bucket: today's date idea is there", async () => {
   await page.click('.tabs:not(.phone) [data-tab=bucket]');
   must((await page.locator('#idea-text').innerText()).trim().length > 15, 'no idea shown');
+});
+
+await check('the sync server answers (and refuses a request with no link code)', async () => {
+  const r = await page.request.post(BASE + '/api/sync', { data: {} });
+  must(r.status() === 401, 'expected 401, got ' + r.status() + (r.status() === 404 ? ': the Worker or its route is missing' : ''));
 });
 
 await check('admin page offers the login (the vault is published)', async () => {
