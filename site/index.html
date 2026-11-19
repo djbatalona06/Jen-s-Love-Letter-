@@ -17,8 +17,6 @@
   <link rel="stylesheet" href="css/places.css">
 </head>
 <body>
-  <div class="snow" id="snow" aria-hidden="true"></div>
-
   <header class="top">
     <div class="wrap top-row">
       <div>
@@ -26,7 +24,10 @@
         <div class="tagline">A little collection of us.</div>
       </div>
       <div class="save">
-        <span id="lockStatus" class="status" role="status">Locked</span>
+        <div class="statuses">
+          <span id="lockStatus" class="status" role="status">Locked</span>
+          <button id="syncStatus" class="status sync-status" type="button" data-act="sync-open" aria-live="polite">Sync is off</button>
+        </div>
         <button id="lockBtn" class="btn small" type="button" hidden>Lock again</button>
       </div>
     </div>
@@ -34,7 +35,6 @@
       <button class="tab" data-tab="letters" type="button" aria-current="page">Letters</button>
       <button class="tab" data-tab="map" type="button">Map</button>
       <button class="tab" data-tab="bucket" type="button">Bucket</button>
-      <button class="tab" data-tab="us" type="button">Us</button>
     </nav>
   </header>
 
@@ -70,7 +70,7 @@
           <h2 class="page-h">Letters we wrote</h2>
           <button class="btn" type="button" data-act="new-letter">+ Write a letter</button>
         </div>
-        <p class="note">Your own letters wait behind the same PIN, and can also wait for a date, a place or a goal.</p>
+        <p class="note">Your own letters wait behind the same PIN, and can also wait for a date or a place.</p>
         <div id="ownList" class="grid"></div>
       </div>
 
@@ -101,17 +101,21 @@
 
       <div id="map-places">
         <div class="map-bar">
-          <div class="seg view" role="group" aria-label="Flat map or globe">
-            <button class="chip" aria-pressed="true" data-act="map-view" data-view="flat" type="button">Flat map</button>
-            <button class="chip" aria-pressed="false" data-act="map-view" data-view="globe" type="button">Globe</button>
+          <div class="seg view" role="group" aria-label="Globe or flat map">
+            <button class="chip" aria-pressed="true" data-act="map-view" data-view="globe" type="button">Globe</button>
+            <button class="chip" aria-pressed="false" data-act="map-view" data-view="flat" type="button">Flat map</button>
+          </div>
+          <div class="seg view" id="baseSeg" role="group" aria-label="Street map or satellite" hidden>
+            <button class="chip" aria-pressed="true" data-act="map-base" data-base="street" type="button">Street</button>
+            <button class="chip" aria-pressed="false" data-act="map-base" data-base="satellite" type="button">Satellite</button>
           </div>
           <div id="legend" class="chips legend" role="group" aria-label="Pin colors. Tap one to hide or show it."></div>
         </div>
-        <div id="map" class="map" role="region" aria-label="Map. Tap it to pin a place."></div>
-        <div id="globe" class="globe" role="region" aria-label="Globe. Drag to spin, tap to pin a place." hidden></div>
+        <div id="globe" class="globe" role="region" aria-label="Globe. Drag to spin, tap to pin a place."></div>
+        <div id="map" class="map" role="region" aria-label="Map. Tap it to pin a place." hidden></div>
         <div class="toolbar">
           <button class="btn" type="button" data-act="pin-here">Pin where I am</button>
-          <span class="meta" id="map-hint">or tap the map to pin somewhere else</span>
+          <span class="meta" id="map-hint">or tap the globe to pin somewhere else</span>
         </div>
         <div id="pinList" class="plain"></div>
       </div>
@@ -156,43 +160,12 @@
       <ul id="bucketList" class="plain"></ul>
     </section>
 
-    <!-- US -->
-    <section id="tab-us" class="panel" hidden>
-      <h2 class="page-h">Goals</h2>
-      <p class="note">A goal is something you both can tick off. A letter you write can wait on one.</p>
-      <form id="goal-form" class="card form" autocomplete="off">
-        <input name="name" maxlength="80" required placeholder="e.g. Passed TEAS" aria-label="New goal">
-        <button class="btn" type="submit">Add goal</button>
-      </form>
-      <ul id="goalList" class="plain"></ul>
-
-      <h2 class="page-h">Achievements</h2>
-      <div id="achList" class="ach-grid"></div>
-
-      <h2 class="page-h">Keep it safe</h2>
-      <div class="card">
-        <p class="note">Maps, bucket list and goals live on this device. Save them as a file, send it over, and open it on the other device. Opening merges, so nothing is lost. Letters you wrote travel too, still locked.</p>
-        <div class="row">
-          <button class="btn" type="button" data-act="export">Save our book</button>
-          <button class="btn" type="button" data-act="import-open">Open a book</button>
-          <input type="file" id="f-import" accept="application/json,.json" hidden>
-        </div>
-      </div>
-      <div class="card">
-        <p class="note" id="notif-status"></p>
-        <div class="row">
-          <button class="btn" type="button" data-act="notif">Allow unlock alerts</button>
-          <button class="btn" type="button" data-act="snow" id="snow-btn" aria-pressed="false">Snow: off</button>
-        </div>
-      </div>
-    </section>
   </main>
 
   <nav class="tabs phone" id="phoneTabs" aria-label="Sections (phone)">
     <button class="tab" data-tab="letters" type="button" aria-current="page">Letters</button>
     <button class="tab" data-tab="map" type="button">Map</button>
     <button class="tab" data-tab="bucket" type="button">Bucket</button>
-    <button class="tab" data-tab="us" type="button">Us</button>
   </nav>
 
   <!-- PIN gate -->
@@ -200,9 +173,9 @@
     <form id="gate-form" class="dlg" autocomplete="off">
       <p class="eyebrow">A LITTLE LOCK</p>
       <h2>Today's PIN, please.</h2>
-      <p class="note">Four digits. It changes every day, and only the admin has it.</p>
+      <p class="note" id="gate-note">Four digits. It changes every day, and only the admin has it.</p>
       <label class="field"><span>PIN</span>
-        <input id="gate-pin" class="pin-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" placeholder="0000" required aria-describedby="gate-msg"></label>
+        <input id="gate-pin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="one-time-code" placeholder="0000" required aria-describedby="gate-note gate-msg"></label>
       <p id="gate-msg" class="msg" role="alert"></p>
       <div class="row end">
         <button type="button" class="btn" data-act="close-dialog">Cancel</button>
@@ -247,7 +220,6 @@
           <option value="none">Nothing extra, just the PIN</option>
           <option value="date">A date and time</option>
           <option value="place">A place</option>
-          <option value="goal">A goal being done</option>
         </select></label>
       <div data-rule="date" hidden>
         <label class="field"><span>Date and time</span><input type="datetime-local" name="when"></label>
@@ -265,9 +237,6 @@
             <option value="100">100 m</option><option value="250" selected>250 m</option>
             <option value="500">500 m</option><option value="1000">1 km</option><option value="5000">5 km</option>
           </select></label>
-      </div>
-      <div data-rule="goal" hidden>
-        <label class="field"><span>Goal</span><select name="goal" id="goal-select"></select></label>
       </div>
       <label class="check"><input type="checkbox" name="hideRule"> Hide the rule until it opens</label>
       <p class="note">Your words and photos are locked with the same key as the advent letters, so they need the PIN too.</p>
@@ -315,6 +284,35 @@
       <h2 id="info-title"></h2>
       <p class="note" id="info-text"></p>
       <div id="info-actions" class="row end"></div>
+    </div>
+  </dialog>
+
+  <!-- sync the two phones -->
+  <dialog id="d-sync" class="small">
+    <div class="dlg">
+      <div class="row between">
+        <h2>Keep both phones in step</h2>
+        <button type="button" class="btn small" data-act="close-dialog" aria-label="Close">✕</button>
+      </div>
+      <div id="sync-off">
+        <p class="note">Make a link code on one phone, then type the same code on the other. Pins, notes, the bucket list, countries, your letters and which advent letters were opened then stay the same on both.</p>
+        <button class="btn solid wide" type="button" data-act="sync-make">Make a link code</button>
+        <form id="sync-form" autocomplete="off">
+          <label class="field"><span>Or type the code from the other phone</span>
+            <input id="sync-input" type="text" maxlength="24" placeholder="ABCD-EFGH-JKMN-PQRS" autocapitalize="characters" spellcheck="false" required></label>
+          <button class="btn" type="submit">Link this phone</button>
+        </form>
+      </div>
+      <div id="sync-on" hidden>
+        <p class="note">This phone is linked. Type this code on the other phone to link it too. Keep it private: it is the key to your book's copy on the server.</p>
+        <div id="sync-code" class="sync-code"></div>
+        <p class="note" id="sync-detail"></p>
+        <p class="note">Everything is locked with your letters' key before it leaves this phone, so the server only stores scrambled text.</p>
+        <div class="row between">
+          <button class="btn danger" type="button" data-act="sync-unlink">Unlink this phone</button>
+          <button class="btn solid" type="button" data-act="sync-now">Sync now</button>
+        </div>
+      </div>
     </div>
   </dialog>
 

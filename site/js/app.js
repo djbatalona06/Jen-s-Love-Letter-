@@ -1,12 +1,13 @@
 // Wires everything together: tabs, clicks, forms, and the first load.
 import { $, $$, toast } from './util.js';
-import { load, onChange, exportBook, importFile } from './store.js';
+import { load, onChange } from './store.js';
 import { loadSealed, lockNow, onLockChange, hasKey, isAdmin } from './gate.js';
 import { renderAdvent, setFilter, archiveAdvent, openAdvent } from './letters.js';
 import { renderOwn, archiveOwn, startComposer, saveLetter, onRuleChange, geoIntoLetter, openOwn, checkUnlocks } from './composer.js';
-import { setMapTab, setMapView, onMapShown, onResize, toggleCat, fillCatSelect, renderPins, renderCountries, toggleCountry, pinHere, fillFormHere, savePlace, placeDetail } from './places.js';
+import { setMapTab, setMapView, setBase, onMapShown, onResize, toggleCat, fillCatSelect, renderPins, renderCountries, toggleCountry, pinHere, fillFormHere, savePlace, placeDetail } from './places.js';
 import { renderBucket, renderIdea, saveIdea, setCat, addItem, toggleDone, removeItem, spin, wheelDone } from './bucket.js';
-import { renderUs, addGoal, toggleGoal, deleteGoal, askNotifications, setSnow, restoreSnow, snowIsOn, primeAchievements, announceAchievements } from './us.js';
+import { initSync, openSync, makeLink, submitLink, unlink, syncButton } from './sync.js';
+import { setDecor } from './decor.js';
 import { breakSeal, deleteFromReveal } from './reveal.js';
 
 /* ---------- drawing ---------- */
@@ -25,8 +26,6 @@ function render() {
   renderCountries();
   renderBucket();
   renderIdea();
-  renderUs();
-  announceAchievements();
 }
 
 function renderLock(open) {
@@ -71,6 +70,7 @@ const actions = {
   'close-dialog': (t) => { const d = t.closest('dialog'); if (d) d.close(); },
   'map-tab': (t) => setMapTab(t.dataset.tab),
   'map-view': (t) => setMapView(t.dataset.view),
+  'map-base': (t) => setBase(t.dataset.base),
   'pin-cat': (t) => toggleCat(t.dataset.cat),
   'idea-save': () => saveIdea(),
   'pin-here': () => pinHere(),
@@ -80,11 +80,10 @@ const actions = {
   'spin': () => spin(),
   'wheel-done': () => wheelDone(),
   'wheel-again': () => { $('#d-wheel').close(); spin(); },
-  'goal-del': (t) => deleteGoal(t.dataset.id),
-  'export': () => exportBook(),
-  'import-open': () => $('#f-import').click(),
-  'notif': () => askNotifications(),
-  'snow': () => setSnow(!snowIsOn())
+  'sync-open': () => openSync(),
+  'sync-make': () => makeLink(),
+  'sync-now': () => syncButton(),
+  'sync-unlink': () => unlink()
 };
 
 document.addEventListener('click', (e) => {
@@ -111,12 +110,10 @@ document.addEventListener('keydown', (e) => {
 
 document.addEventListener('change', (e) => {
   const t = e.target;
-  if (t.id === 'f-import') { importFile(t.files[0]); t.value = ''; return; }
   if (t.name === 'ruleType') { onRuleChange(); return; }
   const k = t.dataset.chg;
   if (k === 'country') toggleCountry(t.dataset.name, t.checked);
   else if (k === 'bucket-done') toggleDone(t.dataset.id, t.checked);
-  else if (k === 'goal-done') toggleGoal(t.dataset.id, t.checked);
 });
 
 document.addEventListener('input', (e) => { if (e.target.id === 'country-q') renderCountries(); });
@@ -125,7 +122,7 @@ $$('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target ==
 $('#letter-form').addEventListener('submit', saveLetter);
 $('#place-form').addEventListener('submit', savePlace);
 $('#bucket-form').addEventListener('submit', addItem);
-$('#goal-form').addEventListener('submit', addGoal);
+$('#sync-form').addEventListener('submit', submitLink);
 $('#lockBtn').addEventListener('click', () => { lockNow(); toast('Locked again.'); });
 onLockChange(renderLock);
 window.addEventListener('resize', onResize);
@@ -133,12 +130,19 @@ onChange(render);
 
 /* ---------- start ---------- */
 
+// The card looks the admin chose (data/decor.json). Missing or broken: the usual looks.
+async function loadDecor() {
+  try {
+    const r = await fetch('data/decor.json', { cache: 'no-cache' });
+    if (r.ok) setDecor(await r.json());
+  } catch (e) { /* keep the usual looks */ }
+}
+
 (async function boot() {
-  restoreSnow();
   fillCatSelect();
   setMapTab('places');
-  await load();
-  primeAchievements();
+  await Promise.all([load(), loadDecor()]);
+  initSync();
   await loadSealed();
   renderLock(hasKey());
   render();

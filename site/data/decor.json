@@ -1,0 +1,5 @@
+{
+  "7": { "topper": "santa-hat", "shape": "gingerbread-house", "color": "cocoa", "extras": ["snow"] },
+  "15": { "topper": "bell", "shape": "gingerbread-house", "color": "gold", "extras": ["star"] },
+  "20": { "topper": "stocking", "extras": ["snow", "star"] }
+}

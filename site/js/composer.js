@@ -1,7 +1,7 @@
 // Letters you write yourselves. Words and photos are locked with the same key K as the
-// advent letters, so they need the PIN. They can also wait for a date, a place or a goal.
+// advent letters, so they need the PIN. They can also wait for a date or a place.
 import { $, $$, esc, uid, fmtDay, fmtWhen, fmtDist, distance, downscale, here, isImg, openDialog, toast, info } from './util.js';
-import { S, save, replaceState } from './store.js';
+import { S, save, remove } from './store.js';
 import { requireKey, isAdmin } from './gate.js';
 import { encryptJSON, decryptJSON } from './crypto.js';
 import { reveal, el } from './reveal.js';
@@ -13,7 +13,6 @@ function evalUnlock(L) {
   const r = L.rule || { type: 'none' };
   if (r.type === 'none') return true;
   if (r.type === 'date') return now() >= r.at;
-  if (r.type === 'goal') { const g = S.goals.find((x) => x.id === r.goal); return !!(g && g.done); }
   return false;                                   // place: only the "I'm here" tap opens it
 }
 
@@ -21,7 +20,6 @@ function ruleText(L) {
   const r = L.rule || { type: 'none' };
   if (r.type === 'date') return 'Opens on ' + fmtWhen(r.at);
   if (r.type === 'place') return 'Opens at ' + (r.placeName || 'a place') + ' (within ' + fmtDist(r.radius) + ')';
-  if (r.type === 'goal') { const g = S.goals.find((x) => x.id === r.goal); return 'Opens when "' + (g ? g.name : 'a goal') + '" is done'; }
   return 'Opens with the PIN';
 }
 
@@ -31,9 +29,6 @@ export function checkUnlocks() {
   fresh.forEach((L) => { L.unlockedAt = now(); });
   save();
   toast('A letter is ready to open.');
-  if ('Notification' in window && Notification.permission === 'granted') {
-    try { new Notification('Our Book', { body: 'A letter is ready to open.' }); } catch (e) { /* not allowed here */ }
-  }
 }
 
 function cardHTML(L) {
@@ -65,9 +60,6 @@ export async function startComposer() {
   if (!K) return;
   const f = $('#letter-form');
   f.reset();
-  $('#goal-select').innerHTML = S.goals.length
-    ? S.goals.map((g) => '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>').join('')
-    : '<option value="">Add a goal in Us first</option>';
   $('#geo-status').textContent = 'No place set yet. Stand there and tap.';
   syncRuleFields();
   openDialog($('#d-letter'));
@@ -89,10 +81,6 @@ export async function saveLetter(e) {
     if (!f.plat.value) { toast('Stand at the place and tap "Use my location" first.'); return; }
     rule.placeName = f.placeName.value.trim() || 'a place';
     rule.lat = +f.plat.value; rule.lng = +f.plng.value; rule.radius = +f.radius.value;
-  }
-  if (type === 'goal') {
-    if (!f.goal.value) { toast('Add a goal in Us first.'); return; }
-    rule.goal = f.goal.value;
   }
   const K = await requireKey();
   if (!K) return;
@@ -175,10 +163,9 @@ export async function openOwn(id) {
     });
   }, {
     onDelete: () => {
-      if (!confirm('Delete this letter for good? It will not disappear from another device until that device is merged again.')) return;
-      replaceState({ ...S, letters: S.letters.filter((x) => x.id !== id) });
+      if (!confirm('Delete this letter for good? It disappears from the other phone too, the next time they sync.')) return;
       $('#d-reveal').close();
-      save();
+      remove('letter', id);
     }
   });
   if (!L.openedAt && !isAdmin()) L.openedAt = now();   // an admin peek does not count as opened

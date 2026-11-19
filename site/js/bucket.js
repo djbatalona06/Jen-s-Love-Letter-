@@ -1,6 +1,6 @@
 // The Bucket tab: ideas to do together, filters, and the date roulette.
 import { $, $$, esc, uid, rand, openDialog, toast } from './util.js';
-import { S, save, replaceState } from './store.js';
+import { S, save, remove } from './store.js';
 import { todaysIdea } from './ideas.js';
 
 export const CAT = { date: 'Date idea', trip: 'Trip', country: 'Country', other: 'Other' };
@@ -45,8 +45,7 @@ export function toggleDone(id, on) {
 
 export function removeItem(id) {
   if (!confirm('Remove this from the list?')) return;
-  replaceState({ ...S, bucket: S.bucket.filter((b) => b.id !== id) });
-  save();
+  remove('bucket', id);
 }
 
 export function spin() {

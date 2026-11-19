@@ -1,9 +1,27 @@
-// How each advent letter card looks: its color, shape, size, little topper and tilt.
+// How each advent letter card looks: its color, shape, size, little topper, extras and tilt.
 // Fixed per day (not random), so letter 5 always looks like letter 5.
+// The admin can change any day's topper, shape, color and extras in data/decor.json
+// (made on admin.html, "Card looks"). Anything missing there falls back to DAYS below.
 // Colors live in css/tokens.css (--x-<color>-bg / -ink / -tint); shapes and sizes in css/letters.css.
 
 // Small drawings that sit on a corner of a card. Each is a 64x64 SVG.
 const TOPPERS = {
+  'elf-hat':
+    '<path d="M10 48C18 30 30 14 50 6c-2 12-6 26-8 42z" fill="#2E8B57"/>' +
+    '<path d="M50 6c-2 12-6 26-8 42h-6c3-14 8-30 14-42z" fill="#24704A"/>' +
+    '<rect x="6" y="44" width="42" height="12" rx="6" fill="#D2343F" stroke="#9E1F2B" stroke-width="1.5"/>' +
+    '<path d="M11 50h32" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/>' +
+    '<circle cx="50" cy="7" r="5.5" fill="#F2C94C" stroke="#C8962A" stroke-width="1.5"/>',
+  beanie:
+    '<path d="M10 46c0-18 10-30 22-30s22 12 22 30z" fill="#4F8FC0" stroke="#336C99" stroke-width="1.5"/>' +
+    '<path d="M20 22v24M32 16v30M44 22v24" stroke="#fff" stroke-width="2.5" opacity=".55"/>' +
+    '<rect x="7" y="42" width="50" height="14" rx="5" fill="#E9EEF5" stroke="#B9C6D6" stroke-width="1.5"/>' +
+    '<path d="M13 46v6M19 46v6M25 46v6M31 46v6M37 46v6M43 46v6M49 46v6" stroke="#B9C6D6" stroke-width="1.5"/>' +
+    '<circle cx="32" cy="12" r="8" fill="#fff" stroke="#DDE3EA" stroke-width="1.5"/>',
+  reindeer:
+    '<path d="M20 44C14 34 8 30 6 20M14 32 6 30M12 26l4-10M44 44c6-10 12-14 14-24M50 32l8-2M52 26l-4-10" fill="none" stroke="#8A5228" stroke-width="5" stroke-linecap="round"/>' +
+    '<path d="M10 50c8-10 36-10 44 0" fill="none" stroke="#B5733E" stroke-width="5" stroke-linecap="round"/>' +
+    '<circle cx="32" cy="54" r="6" fill="#D2343F"/><circle cx="30" cy="52" r="1.8" fill="#fff" opacity=".7"/>',
   'santa-hat':
     '<path d="M8 46C12 26 24 10 42 8c9-1 15 6 13 15-6-4-12-2-16 6l-4 17z" fill="#C8323F"/>' +
     '<path d="M42 8c9-1 15 6 13 15-3-2-6-2-9-1 0-6-1-11-4-14z" fill="#A12633"/>' +
@@ -101,9 +119,56 @@ const DAYS = {
 
 const FALLBACK = ['pine', 'card', '', 'star', 'tr', 0];
 
+// What the admin may pick. A name that is not on these lists is never used as-is.
+export const TOPPER_NAMES = Object.keys(TOPPERS);
+export const SHAPES = ['card', 'tag', 'stamp', 'scallop', 'ticket', 'arch', 'gingerbread-house'];
+export const COLORS = ['cranberry', 'pine', 'gold', 'frost', 'blush', 'plum', 'cocoa', 'peppermint'];
+export const EXTRAS = { snow: 'Falling snow', star: 'Little stars' };
+const EXTRA_ALIAS = { snowflake: 'snow', snowflakes: 'snow', stars: 'star' };
+
+let overrides = {};
+
+// Make a decor.json safe to use: unknown topper -> star, unknown shape -> card,
+// unknown color -> the day's usual color, unknown extras dropped. A bad file never breaks the grid.
+export function cleanDecor(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  Object.keys(raw).forEach((k) => {
+    const day = Number(k), v = raw[k];
+    if (!Number.isInteger(day) || day < 1 || day > 31 || !v || typeof v !== 'object') return;
+    const o = {};
+    if (v.topper !== undefined) o.topper = TOPPERS[v.topper] ? v.topper : 'star';
+    if (v.shape !== undefined) o.shape = SHAPES.includes(v.shape) ? v.shape : 'card';
+    if (COLORS.includes(v.color)) o.color = v.color;
+    if (Array.isArray(v.extras)) {
+      o.extras = [...new Set(v.extras.map((x) => EXTRA_ALIAS[x] || x).filter((x) => EXTRAS[x]))];
+    }
+    out[day] = o;
+  });
+  return out;
+}
+
+export function setDecor(raw) { overrides = cleanDecor(raw); }
+
 export function decorFor(day) {
   const [color, shape, size, topper, pos, tilt] = DAYS[day] || FALLBACK;
-  return { color, shape, size, topper, pos, tilt };
+  return Object.assign({ color, shape, size, topper, pos, tilt, extras: [] }, overrides[day] || {});
+}
+
+// The CSS classes for one card's look (also used by the admin preview).
+export function lookClasses(d) {
+  return ['x-' + d.color, 's-' + d.shape, 'p-' + d.pos, d.size ? 'z-' + d.size : ''].concat(d.extras.map((x) => 'e-' + x)).join(' ').trim();
+}
+
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2l2.6 6.6L21 9.3l-5 4.5 1.5 6.9L12 17l-5.5 3.7L8 13.8 3 9.3l6.4-.7z" fill="currentColor"/></svg>';
+
+// Little decorations drawn inside the card face, behind the words.
+export function extrasHTML(d) {
+  if (!d.extras.length) return '';
+  return '<span class="extras" aria-hidden="true">' +
+    (d.extras.includes('snow') ? '<i class="ex-snow"></i>' : '') +
+    (d.extras.includes('star') ? '<i class="ex-star s1">' + STAR + '</i><i class="ex-star s2">' + STAR + '</i><i class="ex-star s3">' + STAR + '</i>' : '') +
+    '</span>';
 }
 
 export function topperSVG(name) {

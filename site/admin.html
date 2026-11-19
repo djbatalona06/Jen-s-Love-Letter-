@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/letters.css">
   <link rel="stylesheet" href="css/places.css">
 </head>
 <body>
@@ -57,7 +58,45 @@
       <div class="card">
         <h2>Read the letters</h2>
         <p class="note">Opens the book in this tab with every letter unlocked, even before its December day. Opening one as admin does not mark it as read for Jen.</p>
-        <a class="btn solid" id="openReader" href="index.html">Open the book as admin</a>
+        <p class="note">This browser now remembers you. In any new tab of the book, tap a letter and type your admin PIN in the PIN box: every letter opens. Your PIN is never saved, only your key locked with it.</p>
+        <div class="row">
+          <a class="btn solid" id="openReader" href="index.html">Open the book as admin</a>
+          <button class="btn" type="button" id="forget">Forget this browser</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Edit a letter</h2>
+        <p class="note" id="ed-status">Loading the letters…</p>
+        <div id="ed-form" hidden>
+          <label class="field"><span>Letter</span><select id="ed-day"></select></label>
+          <label class="field"><span>Title (shown on the card, so it is not secret)</span><input id="ed-title" type="text" maxlength="80"></label>
+          <label class="field"><span>Quote</span><input id="ed-quote" type="text" maxlength="300"></label>
+          <label class="field"><span>Letter (leave an empty line between paragraphs)</span><textarea id="ed-body"></textarea></label>
+          <label class="field"><span>Poem (one line per line)</span><textarea id="ed-poem"></textarea></label>
+          <div class="row">
+            <button class="btn solid" type="button" id="ed-save">Save this letter</button>
+            <button class="btn" type="button" id="ed-dl" disabled>Download letters.sealed.json</button>
+          </div>
+          <p id="ed-msg" class="msg" role="status"></p>
+          <p class="note">Only the letter you save is sealed again; the daily PINs stay the same. Put the downloaded file in <code>site/data/</code>, commit, and deploy.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Card looks</h2>
+        <p class="note">Give any letter's card a hat, a shape, a color and little extras. The preview shows it right away.</p>
+        <label class="field"><span>Letter</span><select id="lk-day"></select></label>
+        <label class="field"><span>Topper</span><select id="lk-topper"></select></label>
+        <label class="field"><span>Shape</span><select id="lk-shape"></select></label>
+        <label class="field"><span>Color</span><select id="lk-color"></select></label>
+        <div class="extras-pick" id="lk-extras" role="group" aria-label="Extras"></div>
+        <div class="preview-wrap" id="lk-preview" aria-label="Preview"></div>
+        <div class="row">
+          <button class="btn" type="button" id="lk-reset">Back to the usual look</button>
+          <button class="btn solid" type="button" id="lk-dl">Download decor.json</button>
+        </div>
+        <p class="note">Put <code>decor.json</code> in <code>site/data/</code>, commit, and deploy.</p>
       </div>
 
       <div class="card">

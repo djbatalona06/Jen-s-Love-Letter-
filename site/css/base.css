@@ -16,6 +16,8 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 600; margin: 0; }
 .tagline { font: 600 13px var(--sans); color: var(--muted); }
 .save { display: flex; align-items: center; gap: 10px; }
 .status { font: 600 12px var(--sans); color: var(--muted); }
+.statuses { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.sync-status { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; }
 .tabs { display: flex; gap: 4px; }
 .tab { background: none; border: 0; padding: 17px 22px; font: 600 15px var(--sans); color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
 .tab[aria-current="page"] { color: var(--tab); font-weight: 800; border-bottom-color: var(--sage); }
