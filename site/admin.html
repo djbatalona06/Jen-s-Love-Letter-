@@ -65,38 +65,91 @@
         </div>
       </div>
 
-      <div class="card">
-        <h2>Edit a letter</h2>
-        <p class="note" id="ed-status">Loading the letters…</p>
-        <div id="ed-form" hidden>
-          <label class="field"><span>Letter</span><select id="ed-day"></select></label>
-          <label class="field"><span>Title (shown on the card, so it is not secret)</span><input id="ed-title" type="text" maxlength="80"></label>
-          <label class="field"><span>Quote</span><input id="ed-quote" type="text" maxlength="300"></label>
-          <label class="field"><span>Letter (leave an empty line between paragraphs)</span><textarea id="ed-body"></textarea></label>
-          <label class="field"><span>Poem (one line per line)</span><textarea id="ed-poem"></textarea></label>
-          <div class="row">
-            <button class="btn solid" type="button" id="ed-save">Save this letter</button>
-            <button class="btn" type="button" id="ed-dl" disabled>Download letters.sealed.json</button>
+      <div class="card studio" id="studio">
+        <div class="row between">
+          <h2>Letter studio</h2>
+          <span id="syncStatus" class="status" role="status">Sync is off</span>
+        </div>
+        <p class="note" id="st-status">Loading the letters…</p>
+
+        <div id="st-link" class="st-link" hidden>
+          <p class="note"><strong>Link this browser to Jen's book first.</strong> Publishing travels through the same sync as the two phones. Type the link code from Jen's phone (Sync, at the top of the book), or make a new code here and type it on her phone.</p>
+          <form id="st-link-form" class="row" autocomplete="off">
+            <input id="st-link-code" type="text" maxlength="24" placeholder="ABCD-EFGH-JKMN-PQRS" autocapitalize="characters" spellcheck="false" aria-label="Link code">
+            <button class="btn solid" type="submit">Link</button>
+            <button class="btn" type="button" id="st-link-new">Make a new code</button>
+          </form>
+        </div>
+        <p class="note" id="st-linked" hidden></p>
+
+        <div class="studio-grid" id="st-body" hidden>
+          <div class="studio-edit">
+            <label class="field"><span>Letter (every letter can be edited, whatever the date)</span><select id="ed-day"></select></label>
+            <p class="st-badge" id="st-badge" aria-live="polite"></p>
+            <label class="field"><span>Title (shown on the card, so it is not secret)</span><input id="ed-title" type="text" maxlength="80"></label>
+            <label class="field"><span>Quote</span><input id="ed-quote" type="text" maxlength="300"></label>
+            <label class="field"><span>Letter (leave an empty line between paragraphs)</span><textarea id="ed-body"></textarea></label>
+            <label class="field"><span>Poem (one line per line)</span><textarea id="ed-poem" class="short"></textarea></label>
+
+            <details class="st-more" open>
+              <summary>Card look</summary>
+              <div class="row looks">
+                <label class="field half"><span>Topper</span><select id="lk-topper"></select></label>
+                <label class="field half"><span>Shape</span><select id="lk-shape"></select></label>
+                <label class="field half"><span>Color</span><select id="lk-color"></select></label>
+              </div>
+              <div class="extras-pick" id="lk-extras" role="group" aria-label="Extras"></div>
+            </details>
+
+            <details class="st-more">
+              <summary>Words on every letter</summary>
+              <label class="field"><span>Greeting (above every letter)</span><input id="st-hello" type="text" maxlength="200"></label>
+              <label class="field"><span>Sign-off (below every letter)</span><textarea id="st-signoff" class="short" maxlength="200"></textarea></label>
+            </details>
+
+            <div class="row st-actions">
+              <button class="btn solid" type="button" id="st-publish">Publish to Jen's phone</button>
+              <button class="btn" type="button" id="st-undo">Undo my changes</button>
+              <button class="btn" type="button" id="st-original">Back to the original</button>
+            </div>
+            <p id="ed-msg" class="msg" role="status"></p>
+            <p class="note">Published letters stay locked the same way: Jen still needs the day's PIN, and the date lock still applies. They travel locked twice, with the letters key and with the sync keys.</p>
           </div>
-          <p id="ed-msg" class="msg" role="status"></p>
-          <p class="note">Only the letter you save is sealed again; the daily PINs stay the same. Put the downloaded file in <code>site/data/</code>, commit, and deploy.</p>
+
+          <div class="studio-preview" id="st-preview">
+            <div class="seg" role="tablist" aria-label="Preview">
+              <button class="chip" type="button" role="tab" data-pv="card" aria-selected="true">Card</button>
+              <button class="chip" type="button" role="tab" data-pv="envelope" aria-selected="false">Envelope</button>
+              <button class="chip" type="button" role="tab" data-pv="letter" aria-selected="false">Opened letter</button>
+            </div>
+            <div class="row pv-opts">
+              <label class="field half"><span>See it as Jen on</span><select id="st-when"></select></label>
+              <label class="check"><input type="checkbox" id="st-opened"> She already opened it</label>
+              <label class="check"><input type="checkbox" id="st-phone"> Phone size</label>
+            </div>
+            <div class="pv-frame" id="pv-frame">
+              <div class="pv" data-pv-panel="card"><div class="preview-wrap" id="lk-preview" aria-label="Card preview"></div></div>
+              <div class="pv" data-pv-panel="envelope" hidden>
+                <div class="env pv-env" id="pv-env" aria-label="Envelope preview">
+                  <div class="env-body"></div>
+                  <div class="env-flaps"><div class="flap-lower"></div><div class="flap-upper"></div></div>
+                  <div class="seal" aria-hidden="true"><span>♥</span></div>
+                </div>
+              </div>
+              <div class="pv" data-pv-panel="letter" hidden><article class="letter-sheet" id="pv-sheet"></article></div>
+            </div>
+          </div>
         </div>
       </div>
 
       <div class="card">
-        <h2>Card looks</h2>
-        <p class="note">Give any letter's card a hat, a shape, a color and little extras. The preview shows it right away.</p>
-        <label class="field"><span>Letter</span><select id="lk-day"></select></label>
-        <label class="field"><span>Topper</span><select id="lk-topper"></select></label>
-        <label class="field"><span>Shape</span><select id="lk-shape"></select></label>
-        <label class="field"><span>Color</span><select id="lk-color"></select></label>
-        <div class="extras-pick" id="lk-extras" role="group" aria-label="Extras"></div>
-        <div class="preview-wrap" id="lk-preview" aria-label="Preview"></div>
+        <h2>Make it permanent (optional)</h2>
+        <p class="note">Published edits already reach Jen's phone through sync. To also bake them into the site files, download these two, put them in <code>site/data/</code>, commit and deploy. After that deploy you may clear the published edits.</p>
         <div class="row">
-          <button class="btn" type="button" id="lk-reset">Back to the usual look</button>
-          <button class="btn solid" type="button" id="lk-dl">Download decor.json</button>
+          <button class="btn" type="button" id="st-dl-sealed">Download letters.sealed.json</button>
+          <button class="btn" type="button" id="st-dl-decor">Download decor.json</button>
+          <button class="btn danger" type="button" id="st-clear">Clear published edits</button>
         </div>
-        <p class="note">Put <code>decor.json</code> in <code>site/data/</code>, commit, and deploy.</p>
       </div>
 
       <div class="card">

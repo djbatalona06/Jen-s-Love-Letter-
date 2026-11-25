@@ -1,24 +1,24 @@
 // The admin page: choose the admin PIN, log in, see today's rotating PIN, seal the letters,
-// edit one letter's words, and choose each card's look (data/decor.json).
-import { $, esc, toast } from './util.js';
+// and the Letter studio (studio.js): edit any letter and its card, live preview, publish.
+import { $, toast } from './util.js';
 import { CONFIG } from './config.js';
 import { now } from './clock.js';
 import {
   createVault, openVault, packVault, pinForDay, sealLetters, dayIndex,
-  secondsUntilNextDay, daysLeft, isValidAdminPin, b64, packAdminKey, readLetter, sealOneLetter
+  secondsUntilNextDay, daysLeft, isValidAdminPin, b64, packAdminKey
 } from './crypto.js';
 import { miss, clear, waitLeft, waitText } from './lock.js';
-import { ADMIN_BOX } from './gate.js';
-import { decorFor, setDecor, cleanDecor, lookClasses, extrasHTML, topperSVG, TOPPER_NAMES, SHAPES, COLORS, EXTRAS } from './decor.js';
+import { ADMIN_BOX, setKey, lockNow } from './gate.js';
+import { load } from './store.js';
+import { initSync } from './sync.js';
+import { startStudio } from './studio.js';
 
 const TRIES = 'ob-admin-tries';
 let vault = null;        // the vault object (public file contents)
 let keys = null;         // {S, K}, only after a successful login, only in memory
 let sealedOut = null;    // last sealed result, ready to download
 let timer = 0;
-let working = null;      // the letters file the editor changes (a copy; downloaded when done)
-let plainCache = {};     // day -> {title, quote, body, poem}, only in memory
-let looks = {};          // decor.json being edited
+let decor = {};          // data/decor.json as deployed
 
 // Remember the admin on this browser: K locked with the admin PIN (never the PIN itself).
 async function rememberAdmin(K, pin) {
@@ -92,12 +92,13 @@ async function enterPanel() {
   show('v-panel');
   // Hand the letters key to the reader for this tab only, so the admin can read anything.
   try { sessionStorage.setItem('ob-admin-k', b64(keys.K)); } catch (e) { /* no session storage */ }
+  setKey(keys.K, { admin: true });          // sync (and publishing) can run on this page now
   $('#tomorrowPin').textContent = '';
   await drawPin();
   clearInterval(timer);
   timer = setInterval(tick, 1000);
   await drawSealStatus();
-  await loadEditor(sealedOut || await fetchJSON('data/letters.sealed.json'));
+  await startStudio(keys.K, sealedOut || await fetchJSON('data/letters.sealed.json'), decor);
 }
 
 async function drawPin() {
@@ -155,7 +156,7 @@ $('#sealGo').addEventListener('click', async () => {
   $('#sealGo').disabled = false;
   $('#sealOut').hidden = false;
   msg.textContent = 'Sealed ' + plain.length + ' letters for ' + count + ' days. Download both files below.';
-  await loadEditor(sealedOut);
+  await startStudio(keys.K, sealedOut, decor);
 });
 
 $('#dlSealed').addEventListener('click', () => sealedOut && download('letters.sealed.json', sealedOut));
@@ -176,109 +177,10 @@ $('#forget').addEventListener('click', () => {
   toast('This browser no longer remembers you. The admin PIN box in the book is gone.');
 });
 
-/* ---------- edit one letter's words ---------- */
-
-const linesOf = (t, sep) => t.split(sep).map((x) => x.trim()).filter(Boolean);
-
-async function loadEditor(file) {
-  const st = $('#ed-status');
-  plainCache = {};
-  if (!file || !Array.isArray(file.letters) || !file.letters.length) { st.textContent = 'No sealed letters to edit yet.'; $('#ed-form').hidden = true; return; }
-  working = JSON.parse(JSON.stringify(file));
-  let bad = 0;
-  for (const entry of working.letters) {
-    try { plainCache[entry.day] = await readLetter(keys.K, entry); } catch (e) { bad++; }
-  }
-  if (bad) { st.textContent = bad + ' letter(s) could not be opened with this vault. Seal them again first.'; $('#ed-form').hidden = true; return; }
-  st.textContent = 'Pick a letter, change the words, press Save. Nothing is published until you deploy the downloaded file.';
-  $('#ed-day').innerHTML = working.letters.map((L) => '<option value="' + L.day + '">' + L.day + ' · ' + esc(L.title) + '</option>').join('');
-  $('#ed-form').hidden = false;
-  $('#ed-dl').disabled = true;
-  fillEditor();
-}
-
-function fillEditor() {
-  const L = plainCache[Number($('#ed-day').value)];
-  if (!L) return;
-  $('#ed-title').value = L.title;
-  $('#ed-quote').value = L.quote;
-  $('#ed-body').value = L.body.join('\n\n');
-  $('#ed-poem').value = L.poem.join('\n');
-  $('#ed-msg').textContent = '';
-}
-
-$('#ed-day').addEventListener('change', fillEditor);
-
-$('#ed-save').addEventListener('click', async () => {
-  const day = Number($('#ed-day').value), msg = $('#ed-msg');
-  const L = {
-    title: $('#ed-title').value.trim() || 'Letter ' + day,
-    quote: $('#ed-quote').value.trim(),
-    body: linesOf($('#ed-body').value, /\n\s*\n/),
-    poem: linesOf($('#ed-poem').value, /\n/)
-  };
-  if (!L.body.length) { msg.textContent = 'The letter needs some words.'; return; }
-  const i = working.letters.findIndex((x) => x.day === day);
-  working.letters[i] = await sealOneLetter(keys.K, day, L);
-  plainCache[day] = { day, ...L };
-  $('#ed-day').options[$('#ed-day').selectedIndex].textContent = day + ' · ' + L.title;
-  $('#ed-dl').disabled = false;
-  msg.textContent = 'Letter ' + day + ' sealed again. Download the file when you are done.';
-});
-
-$('#ed-dl').addEventListener('click', () => working && download('letters.sealed.json', working));
-
-/* ---------- card looks (data/decor.json) ---------- */
-
-const opt = (v, label, sel) => '<option value="' + esc(v) + '"' + (v === sel ? ' selected' : '') + '>' + esc(label) + '</option>';
-const nice = (s) => s.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
-let titles = {};
-
-function drawPreview() {
-  const day = Number($('#lk-day').value), d = decorFor(day);
-  $('#lk-preview').innerHTML = '<div class="env-card fest ready ' + lookClasses(d) + '" style="--tilt:' + d.tilt + 'deg">' +
-    '<span class="face">' + extrasHTML(d) + '<span class="row"><span class="tag">DECEMBER ' + String(day).padStart(2, '0') + '</span><span class="tag">FOR YOU</span></span>' +
-    '<span class="num" aria-hidden="true">' + day + '</span><h3>' + esc(titles[day] || 'Letter ' + day) + '</h3>' +
-    '<span class="open-btn">Open me</span></span><span class="topper" data-topper="' + esc(d.topper) + '">' + topperSVG(d.topper) + '</span></div>';
-}
-
-function fillLooks() {
-  const d = decorFor(Number($('#lk-day').value));
-  $('#lk-topper').innerHTML = TOPPER_NAMES.map((t) => opt(t, nice(t), d.topper)).join('');
-  $('#lk-shape').innerHTML = SHAPES.map((t) => opt(t, nice(t), d.shape)).join('');
-  $('#lk-color').innerHTML = COLORS.map((t) => opt(t, nice(t), d.color)).join('');
-  $('#lk-extras').innerHTML = Object.entries(EXTRAS).map(([k, label]) =>
-    '<label class="check"><input type="checkbox" value="' + k + '"' + (d.extras.includes(k) ? ' checked' : '') + '> ' + esc(label) + '</label>').join('');
-  drawPreview();
-}
-
-function pickLook() {
-  const day = Number($('#lk-day').value);
-  looks[day] = {
-    topper: $('#lk-topper').value, shape: $('#lk-shape').value, color: $('#lk-color').value,
-    extras: [...$('#lk-extras').querySelectorAll('input:checked')].map((i) => i.value)
-  };
-  setDecor(looks);
-  drawPreview();
-}
-
-['#lk-topper', '#lk-shape', '#lk-color', '#lk-extras'].forEach((s) => $(s).addEventListener('change', pickLook));
-$('#lk-day').addEventListener('change', fillLooks);
-$('#lk-reset').addEventListener('click', () => { delete looks[Number($('#lk-day').value)]; setDecor(looks); fillLooks(); });
-$('#lk-dl').addEventListener('click', () => download('decor.json', looks));
-
-async function bootLooks() {
-  looks = cleanDecor(await fetchJSON('data/decor.json'));
-  setDecor(looks);
-  const sealed = await fetchJSON('data/letters.sealed.json');
-  (sealed && sealed.letters || []).forEach((L) => { titles[L.day] = L.title; });
-  $('#lk-day').innerHTML = Array.from({ length: CONFIG.total }, (_, i) => opt(String(i + 1), String(i + 1) + (titles[i + 1] ? ' · ' + titles[i + 1] : ''), '7')).join('');
-  fillLooks();
-}
-
 $('#logout').addEventListener('click', () => {
   keys = null;
   clearInterval(timer);
+  lockNow();
   try { sessionStorage.removeItem('ob-admin-k'); } catch (e) { /* ignore */ }
   location.reload();
 });
@@ -286,7 +188,9 @@ $('#logout').addEventListener('click', () => {
 /* ---------- start ---------- */
 
 (async function boot() {
-  vault = await fetchJSON('data/vault.json');
+  [vault, decor] = await Promise.all([fetchJSON('data/vault.json'), fetchJSON('data/decor.json')]);
+  decor = decor || {};
   show(vault ? 'v-login' : 'v-setup');
-  await bootLooks();
+  await load();             // this browser's copy of the book (the published edits live there)
+  initSync();
 })();

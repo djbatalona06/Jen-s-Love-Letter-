@@ -291,28 +291,91 @@ await step('admin stays remembered in a NEW tab: the admin PIN opens a date-lock
   assert.equal(await tab.locator('.env-card.locked').count(), 19);
 });
 
-await step('admin edits one letter; only that letter changes in the download', async () => {
-  const page = await newPage();
-  await page.goto(base + '/admin.html?date=' + FAKE);
-  await page.fill('#login-pin', ADMIN_PIN);
-  await page.click('#login-go');
-  await page.waitForSelector('#ed-form:not([hidden])');
-  await page.selectOption('#ed-day', '2');
-  assert.equal(await page.inputValue('#ed-body'), 'SECRET BODY 2');
-  await page.fill('#ed-title', 'A new title');
-  await page.fill('#ed-body', 'EDITED FIRST\n\nEDITED SECOND');
-  await page.click('#ed-save');
-  await page.waitForSelector('#ed-dl:not([disabled])');
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#ed-dl')]);
+await step('Letter studio: the preview follows the typing, Publish reaches Jen with no deploy, even while her book is locked', async () => {
+  const admin = await newPage();
+  admin.on('dialog', (d) => d.accept());
+  await admin.goto(base + '/admin.html?date=' + FAKE);
+  await admin.fill('#login-pin', ADMIN_PIN);
+  await admin.click('#login-go');
+  await admin.waitForSelector('#st-body:not([hidden])');
+  // every letter can be edited, even one 15 days away
+  await admin.selectOption('#ed-day', '20');
+  assert.equal(await admin.inputValue('#ed-body'), 'SECRET BODY 20');
+  assert.match(await admin.locator('#ed-day option:checked').innerText(), /opens Dec 20, in 15 days/);
+  // live preview: card, then the opened letter, change while typing
+  await admin.fill('#ed-title', 'Live title');
+  await admin.waitForFunction(() => document.querySelector('#lk-preview h3').textContent === 'Live title');
+  assert.match(await admin.locator('#lk-preview .env-card').getAttribute('class'), /locked/);   // as Jen on Dec 5
+  await admin.click('[data-pv=letter]');
+  await admin.fill('#ed-body', 'FIRST LIVE\n\nSECOND LIVE');
+  await admin.waitForFunction(() => /FIRST LIVE[\s\S]*SECOND LIVE/.test(document.querySelector('#pv-sheet').textContent));
+  await admin.click('[data-pv=card]');
+  await admin.selectOption('#lk-shape', 'gingerbread-house');
+  await admin.waitForFunction(() => /s-gingerbread-house/.test(document.querySelector('#lk-preview .env-card').className));
+  await admin.selectOption('#st-when', '20');
+  await admin.waitForFunction(() => /\bready\b/.test(document.querySelector('#lk-preview .env-card').className));
+  assert.match(await admin.locator('#st-badge').innerText(), /Not published/);
+  // publishing asks for a link first
+  await admin.click('#st-publish');
+  await admin.waitForSelector('#st-link:not([hidden])');
+  await admin.click('#st-link-new');
+  const code = (await admin.locator('#st-linked').innerText()).match(/[0-9A-Z]{4}(-[0-9A-Z]{4}){3}/)[0];
+  await admin.click('#st-publish');
+  await admin.waitForFunction(() => /Published/.test(document.querySelector('#ed-msg').textContent));
+  await admin.selectOption('#ed-day', '3');
+  await admin.fill('#ed-body', 'DEC THREE EDITED');
+  await admin.click('#st-publish');
+  await admin.waitForFunction(() => /Published/.test(document.querySelector('#ed-msg').textContent));
+  await admin.screenshot({ path: OUT + '/desktop-studio.png', fullPage: true });
+  assert.ok(!/LIVE|EDITED|Live title/.test(JSON.stringify(syncStore.dump())), 'plain text on the server');
+
+  // Jen's phone: link, unlock once, and the edits are there
+  const jen = await newPage({ width: 390, height: 844 });
+  await jen.goto(base + '/?date=' + FAKE);
+  await jen.click('#syncStatus');
+  await jen.fill('#sync-input', code);
+  await jen.click('#sync-form button[type=submit]');
+  await jen.click('#d-sync [data-act=close-dialog]');
+  await jen.click('.env-card[data-day="1"]');
+  await jen.fill('#gate-pin', todayPin);
+  await jen.click('#gate-go');
+  await jen.waitForSelector('#d-reveal[open]');
+  await jen.click('#d-reveal .rv-close');
+  await jen.waitForFunction(() => document.querySelector('.env-card[data-day="20"] h3').textContent === 'Live title', null, { timeout: 15000 });
+  assert.match(await jen.locator('.env-card[data-day="20"]').getAttribute('class'), /s-gingerbread-house/);
+  assert.match(await jen.locator('.env-card[data-day="20"]').getAttribute('class'), /locked/);   // the date lock still holds
+  await jen.click('.env-card[data-day="3"]');
+  await jen.waitForSelector('#d-reveal[open]');
+  await jen.click('#rv-env');
+  await jen.waitForSelector('#rv-sheet:not([hidden])', { timeout: 5000 });
+  assert.match(await jen.locator('#rv-sheet').innerText(), /DEC THREE EDITED/);
+  await jen.click('#d-reveal .rv-close');
+
+  // boot sync: Jen's phone opens again, LOCKED, and still picks up a change from the admin
+  await jen.reload();
+  await jen.waitForSelector('.env-card[data-day="20"]');
+  assert.equal(await jen.locator('#lockStatus').innerText(), 'Locked');
+  assert.doesNotMatch(await jen.locator('#syncStatus').innerText(), /waits for the PIN/);
+  await admin.selectOption('#ed-day', '20');
+  await admin.click('#st-original');
+  await admin.waitForFunction(() => /original/i.test(document.querySelector('#st-badge').textContent));
+  for (let i = 0; i < 15 && await jen.locator('.env-card[data-day="20"] h3').innerText() !== 'Test title 20'; i++) {
+    await jen.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await jen.waitForTimeout(700);
+  }
+  assert.equal(await jen.locator('.env-card[data-day="20"] h3').innerText(), 'Test title 20');
+
+  // "make it permanent": the files carry the published edits, and only those letters change
+  const [dl] = await Promise.all([admin.waitForEvent('download'), admin.click('#st-dl-sealed')]);
   const out = JSON.parse(readFileSync(await dl.path(), 'utf8'));
   assert.deepEqual(out.wraps, sealed.wraps);
   assert.deepEqual(out.letters[0], sealed.letters[0]);
-  assert.deepEqual(out.letters[2], sealed.letters[2]);
-  const two = await readLetter(K, out.letters[1]);
-  assert.equal(two.title, 'A new title');
-  assert.deepEqual(two.body, ['EDITED FIRST', 'EDITED SECOND']);
+  assert.deepEqual(out.letters[19], sealed.letters[19]);                                // back to the original
+  assert.deepEqual((await readLetter(K, out.letters[2])).body, ['DEC THREE EDITED']);
   assert.ok(!JSON.stringify(out).includes('EDITED'));
-  await page.screenshot({ path: OUT + '/desktop-admin-editor.png', fullPage: true });
+  const [dl2] = await Promise.all([admin.waitForEvent('download'), admin.click('#st-dl-decor')]);
+  const looks = JSON.parse(readFileSync(await dl2.path(), 'utf8'));
+  assert.equal(looks[7].topper, 'santa-hat');                                           // decor.json kept
 });
 
 await step('card looks: decor.json puts a Santa hat on a gingerbread house for day 7', async () => {
@@ -325,28 +388,19 @@ await step('card looks: decor.json puts a Santa hat on a gingerbread house for d
   assert.equal(await card.locator('.topper').getAttribute('data-topper'), 'santa-hat');
   await card.scrollIntoViewIfNeeded();
   await page.screenshot({ path: OUT + '/desktop-decor.png' });
-  const admin = await newPage();
-  await admin.goto(base + '/admin.html?date=' + FAKE);
-  await admin.fill('#login-pin', ADMIN_PIN);
-  await admin.click('#login-go');
-  await admin.waitForSelector('#lk-preview .env-card');
-  await admin.selectOption('#lk-day', '3');
-  await admin.selectOption('#lk-topper', 'elf-hat');
-  await admin.selectOption('#lk-shape', 'gingerbread-house');
-  assert.match(await admin.locator('#lk-preview .env-card').getAttribute('class'), /s-gingerbread-house/);
-  const [dl] = await Promise.all([admin.waitForEvent('download'), admin.click('#lk-dl')]);
-  const looks = JSON.parse(readFileSync(await dl.path(), 'utf8'));
-  assert.equal(looks[3].topper, 'elf-hat');
-  assert.equal(looks[7].topper, 'santa-hat');                                            // kept the others
 });
 
 // Wait until the pretend server holds at least n items (sync runs a moment after each change).
+// Counted from `held0`, what the server held before the step began (earlier steps sync too).
+let held0 = 0;
 async function serverHolds(n) {
+  n += held0;
   for (let i = 0; i < 100 && syncStore.dump().length < n; i++) await new Promise((r) => setTimeout(r, 200));
   assert.ok(syncStore.dump().length >= n, 'the server holds ' + syncStore.dump().length + ' items, wanted ' + n);
 }
 
 await step('two phones stay in sync: a pin and an opened letter travel, scrambled on the server', async () => {
+  held0 = syncStore.dump().length;
   const a = await newPage({ width: 390, height: 844 });
   await a.goto(base + '/?date=' + FAKE);
   await a.click('#syncStatus');
@@ -399,7 +453,7 @@ await step('two phones stay in sync: a pin and an opened letter travel, scramble
   // nothing readable on the server
   const dump = JSON.stringify(syncStore.dump());
   assert.ok(dump.length > 1000, 'the server holds nothing');
-  assert.ok(!/SYNCED PLACE|from phone A|day-2/.test(dump), 'plain text on the server');
+  assert.ok(!/SYNCED PLACE|from phone A|day-2|DEC THREE|Live title/.test(dump), 'plain text on the server');
 });
 
 await step('a new date idea every day, the same on every device, and it saves to the bucket', async () => {
@@ -476,7 +530,7 @@ await step('phone 390px: no sideways scroll, bottom tab bar, one column', async 
   await page.waitForSelector('#v-login:not([hidden])');
   await page.fill('#login-pin', ADMIN_PIN);
   await page.click('#login-go');
-  await page.waitForSelector('#ed-form:not([hidden])');
+  await page.waitForSelector('#st-body:not([hidden])');
   const aw = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.equal(aw, 0, 'admin page scrolls sideways');
   await page.screenshot({ path: OUT + '/phone-admin.png', fullPage: true });

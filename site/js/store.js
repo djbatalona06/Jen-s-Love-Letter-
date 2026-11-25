@@ -3,11 +3,13 @@
 import { isImg, toast } from './util.js';
 import { PIN_CATS } from './pincats.js';
 import { removeItem } from './merge.js';
+import { cleanEdit } from './edits.js';
 
 const DB = 'love-letter-book';
 const OLD_READ = 'jen-advent-read';       // where "opened" advent letters lived before sync
 // countries: [{id: name, u}]. reads: [{id: 'day-5', day: 5, openedAt, u}]. gone: tombstones.
-const blank = () => ({ letters: [], pins: [], countries: [], bucket: [], reads: [], gone: {} });
+// edits: letters the admin changed and published (see edits.js).
+const blank = () => ({ letters: [], pins: [], countries: [], bucket: [], reads: [], edits: [], gone: {} });
 
 export const S = blank();                 // the live state; changed in place
 const listeners = [];
@@ -30,6 +32,26 @@ function openDB() {
   });
   return dbp;
 }
+
+// Small extra values next to the book, e.g. the phone's sync-only keys. A CryptoKey can be
+// saved here as it is (IndexedDB keeps it without ever showing its bytes). No localStorage fallback.
+export function kvGet(key) {
+  return openDB().then((db) => new Promise((res, rej) => {
+    const q = db.transaction('kv').objectStore('kv').get(key);
+    q.onsuccess = () => res(q.result === undefined ? null : q.result);
+    q.onerror = () => rej(q.error);
+  })).catch(() => null);
+}
+function kvWrite(key, val, del) {
+  return openDB().then((db) => new Promise((res, rej) => {
+    const tx = db.transaction('kv', 'readwrite');
+    if (del) tx.objectStore('kv').delete(key); else tx.objectStore('kv').put(val, key);
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => rej(tx.error);
+  })).catch(() => false);
+}
+export const kvPut = (key, val) => kvWrite(key, val, false);
+export const kvDel = (key) => kvWrite(key, null, true);
 
 function readStore() {
   return openDB().then((db) => new Promise((res, rej) => {
@@ -60,6 +82,7 @@ export function sanitize(s) {
   const out = {
     letters: arr(s.letters), pins: arr(s.pins), bucket: arr(s.bucket),
     reads: arr(s.reads).filter((r) => Number.isInteger(r.day) && r.day >= 1 && r.day <= 31),
+    edits: arr(s.edits).map(cleanEdit).filter(Boolean),
     countries: [], gone: {}
   };
   // countries used to be {name: true}; now a list, so a "not visited any more" can sync too
