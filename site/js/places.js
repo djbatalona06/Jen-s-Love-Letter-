@@ -93,6 +93,7 @@ function initMap() {
     // The site sends no Referer by default (_headers), but OpenStreetMap's tile servers
     // require one, so the tiles alone send the site's address (never the full page path).
     referrerPolicy: 'strict-origin-when-cross-origin',
+    crossOrigin: 'anonymous',      // a readable answer, so the app can keep tiles for offline (sw.js)
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   });
   // Satellite: EOX Sentinel-2 cloudless 2024. Free for non-commercial sites (CC BY-NC-SA 4.0)
@@ -106,13 +107,13 @@ function initMap() {
   const GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/';
   const nasa = 'Imagery: <a href="https://earthdata.nasa.gov/gibs">NASA EOSDIS GIBS</a>';
   tiles.nasa = window.L.tileLayer(GIBS + 'BlueMarble_ShadedRelief_Bathymetry/default//GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg', {
-    maxZoom: 19, maxNativeZoom: 8, attribution: nasa + ' · Blue Marble'
+    maxZoom: 19, maxNativeZoom: 8, crossOrigin: 'anonymous', attribution: nasa + ' · Blue Marble'
   });
   tiles.night = window.L.tileLayer(GIBS + 'VIIRS_CityLights_2012/default//GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg', {
-    maxZoom: 19, maxNativeZoom: 8, attribution: nasa + ' · Earth at night'
+    maxZoom: 19, maxNativeZoom: 8, crossOrigin: 'anonymous', attribution: nasa + ' · Earth at night'
   });
   tiles.today = window.L.tileLayer(GIBS + 'MODIS_Terra_CorrectedReflectance_TrueColor/default/' + yesterday() + '/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg', {
-    maxZoom: 19, maxNativeZoom: 9, attribution: nasa + ' · Terra satellite, ' + yesterday()
+    maxZoom: 19, maxNativeZoom: 9, crossOrigin: 'anonymous', attribution: nasa + ' · Terra satellite, ' + yesterday()
   });
   Object.entries(tiles).forEach(([k, t]) => {
     let bad = 0;

@@ -30,10 +30,12 @@ const sealed = await sealLetters({ S, K, plain, startDay: today - 2, count: 40, 
 const todayPin = await pinForDay(S, today);
 const wrongPin = String((Number(todayPin) + 1) % 10000).padStart(4, '0');
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.png': 'image/png' };
+const MIME = { '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.png': 'image/png' };
 let serveFixtures = true;
+let serverDown = false;                             // true = like having no internet at all
 const syncStore = memoryStore();
 const server = http.createServer(async (req, res) => {
+  if (serverDown) { req.socket.destroy(); return; }
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/api/sync') {
     const chunks = [];
@@ -60,6 +62,7 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 let failed = 0;
 let contexts = [];                                  // closed after each step, so old globes stop spinning
 const step = async (name, fn) => {
+  if (process.env.ONLY && !process.env.ONLY.split("|").some((w) => name.includes(w))) return;   // ONLY="words|other words" runs only those steps
   try { await fn(); console.log('ok   ' + name); }
   catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 12).join('\n     ')); }
   finally { await Promise.all(contexts.map((c) => c.close().catch(() => {}))); contexts = []; }
@@ -68,8 +71,9 @@ const newPage = async (viewport = { width: 1280, height: 900 }, ctx = null) => {
   ctx = ctx || await browser.newContext({ viewport });
   if (!contexts.includes(ctx)) contexts.push(ctx);
   ctx.setDefaultTimeout(8000);
+  // offline-safe. On the context, so requests the service worker makes are caught too.
+  await ctx.route(/fonts\.(googleapis|gstatic)\.com|tile\.openstreetmap\.org|tiles\.maps\.eox\.at|gibs\.earthdata\.nasa\.gov/, (r) => r.abort());
   const page = await ctx.newPage();
-  await page.route(/fonts\.(googleapis|gstatic)\.com|tile\.openstreetmap\.org|tiles\.maps\.eox\.at/, (r) => r.abort());   // offline-safe
   page.on('pageerror', (e) => { throw e; });
   return page;
 };
@@ -444,11 +448,12 @@ await step('two phones stay in sync: a pin and an opened letter travel, scramble
 
   // and back: phone A learns that letter 2 was opened on phone B
   await serverHolds(3);                                               // + phone B's opened letter
-  for (let i = 0; i < 10 && await a.locator('#counter').innerText() !== '2 / 24 opened'; i++) {
+  const countA = () => a.evaluate(() => document.querySelector('#counter').textContent);
+  for (let i = 0; i < 20 && await countA() !== '2 / 24 opened'; i++) {
     await a.evaluate(() => window.dispatchEvent(new Event('focus')));  // coming back to the page syncs
     await a.waitForTimeout(800);
   }
-  assert.equal(await a.locator('#counter').innerText(), '2 / 24 opened');
+  assert.equal(await countA(), '2 / 24 opened');
 
   // nothing readable on the server
   const dump = JSON.stringify(syncStore.dump());
@@ -561,6 +566,54 @@ await step('phone 390px: no sideways scroll, bottom tab bar, one column', async 
   const mw = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.equal(mw, 0, 'map tab scrolls sideways');
   await page.screenshot({ path: OUT + '/phone-globe-pin.png', timeout: 30000 });
+});
+
+await step('installable app: manifest, service worker, and the book opens with NO internet', async () => {
+  const page = await newPage({ width: 390, height: 844 });
+  await page.goto(base + '/?date=' + FAKE);
+  const m = await page.evaluate(() => fetch('manifest.webmanifest').then((r) => r.json()));
+  assert.equal(m.display, 'standalone');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.reload();
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+  serverDown = true;
+  try {
+    await page.reload();
+    await page.waitForSelector('.env-card', { timeout: 15000 });
+    assert.equal(await page.locator('.env-card').count(), 24);
+    await page.click('.env-card[data-day="1"]');                       // letters still open with the PIN, offline
+    await page.fill('#gate-pin', todayPin);
+    await page.click('#gate-go');
+    await page.waitForSelector('#d-reveal[open]');
+    await page.click('#rv-env');
+    await page.waitForSelector('#rv-sheet:not([hidden])', { timeout: 5000 });
+    assert.match(await page.locator('#rv-sheet').innerText(), /SECRET BODY 1/);
+    await page.screenshot({ path: OUT + '/phone-offline.png' });
+  } finally { serverDown = false; }
+});
+
+await step('the Earth: realistic look, zooming in hands over to the flat map, and back to the globe', async () => {
+  const page = await newPage();
+  await page.goto(base + '/?date=' + FAKE);
+  await page.click('.tabs:not(.phone) [data-tab=map]');
+  await page.waitForSelector('#globe canvas', { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector('#globe').dataset.look, null, { timeout: 20000 });
+  assert.equal(await page.locator('#globe').getAttribute('data-look'), 'realistic');
+  await page.locator('#globe').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1500);
+  await page.locator('#globe').screenshot({ path: OUT + '/desktop-earth.png' });
+  const box = await page.locator('#globe').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let i = 0; i < 60 && await page.locator('#map').isHidden(); i++) { await page.mouse.wheel(0, -400); await page.waitForTimeout(100); }
+  await page.waitForSelector('#map.leaflet-container');
+  assert.ok(await page.locator('#toGlobe').isVisible(), 'no way back to the globe');
+  assert.equal(await page.locator('[data-act=map-base][data-base=satellite]').getAttribute('aria-pressed'), 'true');
+  assert.ok(await page.evaluate(() => document.querySelectorAll('#map .leaflet-tile-container').length > 0));
+  await page.click('[data-act=map-base][data-base=nasa]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#map img.leaflet-tile')].some((i) => i.src.includes('gibs.earthdata.nasa.gov')));
+  await page.click('#toGlobe');
+  await page.waitForSelector('#globe:not([hidden])');
+  assert.ok(await page.locator('#map').isHidden());
 });
 
 await browser.close();

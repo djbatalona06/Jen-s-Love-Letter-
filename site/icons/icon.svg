@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Our Book app icon: a sealed love letter on the book's sage green. Drawn by hand for this site. -->
+  <rect width="512" height="512" fill="#365B48"/>
+  <circle cx="256" cy="256" r="196" fill="#2F5D46"/>
+  <g transform="translate(256 262)">
+    <rect x="-132" y="-88" width="264" height="176" rx="14" fill="#FAF8F2"/>
+    <path d="M-132 -74 0 22 132 -74" fill="none" stroke="#DADFD5" stroke-width="12" stroke-linejoin="round"/>
+    <path d="M-132 80 -40 -6M132 80 40 -6" fill="none" stroke="#EDEAE0" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="0" cy="22" r="46" fill="#B5394A"/>
+    <circle cx="0" cy="22" r="46" fill="none" stroke="#8E2A39" stroke-width="5"/>
+    <path d="M0 46c-20-14-30-24-30-36 0-9 7-15 15-15 7 0 12 4 15 9 3-5 8-9 15-9 8 0 15 6 15 15 0 12-10 22-30 36z" fill="#FFF4EE"/>
+  </g>
+</svg>

@@ -179,7 +179,7 @@ export function pulse(p) {
 export function flyTo(lat, lng, altitude = 1.3, ms = 1400) {
   if (!g) return;
   g.controls().autoRotate = false;
-  closeArmed = altitude > CLOSE_UP * 1.8;
+  closeArmed = false;            // armed again once the camera is well above the hand-over height
   g.pointOfView({ lat, lng, altitude }, still ? 0 : ms);
 }
 
