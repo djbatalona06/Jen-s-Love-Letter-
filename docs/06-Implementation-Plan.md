@@ -19,6 +19,8 @@
 | 15 | Letter studio: live preview, publish through sync, make it permanent (`studio.js`, `letter-view.js`) | done |
 | 16 | Realistic Earth: day/night shader, NASA textures, hand-over to Leaflet, NASA GIBS looks (`globe.js`, `sun.js`, `places.js`) | done |
 | 17 | Installable app: manifest, icons, service worker, install button, update bar (`sw.js`, `pwa.js`) | done |
+| 18 | `npm install` for the checks; GitHub checks: Tests (every PR) and Live site (deploy really happened + features on the real site) | done |
+| 19 | Optional: require the Tests check before merging (GitHub → Settings → Branches) | you |
 
 ## Later ideas
 - A second reader PIN for a different person.

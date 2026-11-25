@@ -6,13 +6,11 @@
 //   node tools/render-earth.mjs package/build/three.module.min.js
 import http from 'node:http';
 import { readFileSync, mkdirSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+import { chromium } from './need-playwright.mjs';
 
 const THREE = resolve(process.argv[2] || 'package/build/three.module.min.js');
 const TEXTURE = resolve('site/media/earth-blue-marble.jpg');

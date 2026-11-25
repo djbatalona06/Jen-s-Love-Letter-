@@ -1,17 +1,32 @@
-// End-to-end check in a real browser. Run: node tools/e2e.mjs
+// End-to-end check in a real browser. Run: npm run e2e   (GitHub runs it on every pull request)
+//
+// What each promise is proved by (step names below):
+//   djbatalona06/Jen-s-Love-Letter- PR #10
+//     admin remembered in a new tab ........ "admin stays remembered in a NEW tab"
+//     admin opens any letter early .......... "admin opens any letter before its December day"
+//     globe first ........................... "phone 390px" (globe tap) and "the Earth"
+//     two-phone sync ........................ "two phones stay in sync"
+//     card looks ............................ "card looks" and "festive cards"
+//     letter edit ........................... "Letter studio" (replaced the old editor)
+//   djbatalona06/Jen-s-Love-Letter- PR #11
+//     installable app, opens offline ........ "installable app"
+//     realistic Earth, hand-off to the map,
+//     NASA map looks ........................ "the Earth"  (real NASA tiles: tools/check-live.mjs)
+//     Letter studio: live preview, publish,
+//     any date, back to the original ........ "Letter studio"
+//     sync on boot, before the PIN .......... "Letter studio" (Jen's phone reloads locked)
+//
 // It serves site/ locally and swaps in a TEST vault + TEST letters (made on the fly, never
 // written to disk), so no real PIN or real letter is involved. /api/sync runs the real sync
 // rules (worker/sync-core.js) on a pretend in-memory database.
 import http from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join, extname, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { createVault, sealLetters, pinForDay, dayIndex, readLetter } from '../site/js/crypto.js';
 import { handleSync, memoryStore } from '../worker/sync-core.js';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+import { chromium } from './need-playwright.mjs';
 
 const ROOT = resolve('site');
 const TZ = 'America/New_York';

@@ -1,13 +1,20 @@
 // Opens the REAL website in a robot browser and checks that everything works there:
-// letters, the globe, the map (street and satellite tiles), the Earth video, today's idea,
-// the sync server, the admin page. Also tells you if Cloudflare is still serving an old build.
-// Run: node tools/check-live.mjs [url]     (default: the live site)
-// Needs Playwright. It only reads the site; it never logs in or changes anything.
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+// letters, the globe, the map (street, satellite and NASA tiles), the Earth video, today's idea,
+// the installable app, the sync server, the admin page.
+// First it checks that the live site is THIS commit: the files Cloudflare serves must be the
+// same as the ones in site/. If not, the deploy did not happen (or not yet).
+// Run: npm run check-live                      (the live site)
+//      node tools/check-live.mjs [url]         (another copy, e.g. http://localhost:8080)
+//      node tools/check-live.mjs --wait 600    (wait up to 600 s for Cloudflare to deploy; used by GitHub)
+// Needs `npm install` once. It only reads the site; it never logs in or changes anything.
+import { readFileSync } from 'node:fs';
+import { chromium } from './need-playwright.mjs';
 
-const BASE = (process.argv[2] || 'https://jen-s-love-letter.batalona06.workers.dev').replace(/\/$/, '');
+const args = process.argv.slice(2);
+const w = args.indexOf('--wait');
+const WAIT = w >= 0 ? Number(args[w + 1]) || 600 : 0;        // seconds to wait for a deploy
+const urlArg = args.find((a, i) => !a.startsWith('--') && (w < 0 || i !== w + 1));
+const BASE = (urlArg || 'https://jen-s-love-letter.batalona06.workers.dev').replace(/\/$/, '');
 const isLocal = /localhost|127\.0\.0\.1/.test(BASE);
 let failed = 0;
 const check = async (name, fn) => {
@@ -21,6 +28,33 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 page.setDefaultTimeout(20000);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+
+// Files Cloudflare serves exactly as they are in the repo (no HTML: a host may add to it).
+const SAME = ['sw.js', 'manifest.webmanifest', 'js/app.js', 'js/globe.js', 'js/studio.js', 'js/sync.js', 'css/places.css', 'data/letters.sealed.json'];
+const text = (buf) => buf.toString('utf8').replace(/\r\n/g, '\n');        // Windows line endings count as the same
+
+async function differentFiles() {
+  const out = [];
+  for (const f of SAME) {
+    const mine = text(readFileSync(new URL('../site/' + f, import.meta.url)));
+    const r = await page.request.get(BASE + '/' + f + '?fresh=' + Date.now(), { headers: { 'cache-control': 'no-cache' } }).catch(() => null);
+    if (!r || !r.ok()) { out.push(f + ' (' + (r ? r.status() : 'no answer') + ')'); continue; }
+    if (text(await r.body()) !== mine) out.push(f);
+  }
+  return out;
+}
+
+await check('the live site is this commit (the newest build is deployed)', async () => {
+  const until = Date.now() + WAIT * 1000;
+  let diff = await differentFiles();
+  while (diff.length && Date.now() < until) {
+    console.log('     waiting for Cloudflare to deploy; still different: ' + diff.join(', '));
+    await new Promise((r) => setTimeout(r, 30000));
+    diff = await differentFiles();
+  }
+  must(!diff.length, 'the live site is NOT this commit. Different: ' + diff.join(', ') +
+    '. Cloudflare did not deploy it (see README, "Deploy"), or you have changes not pushed yet.');
+});
 
 await check('home page loads with its safety headers', async () => {
   const r = await page.goto(BASE + '/');

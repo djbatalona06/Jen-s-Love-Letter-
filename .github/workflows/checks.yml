@@ -1,0 +1,49 @@
+# "Tests": runs on every pull request and every push to main.
+# It proves the features still work BEFORE anything goes live:
+#   1. quick checks (no browser): the lock maths, sync rules, published edits, sun position, app files;
+#   2. a robot browser walks through the whole book on a local copy (test PINs only, nothing real),
+#      one step per promised feature (the list is at the top of tools/e2e.mjs).
+# If a step fails, its screenshots are attached to the run ("screenshots").
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Unit and browser checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Playwright
+        run: npm ci
+      - name: Install its robot browser (and the system libraries it needs)
+        run: npx playwright install --with-deps chromium
+      - name: Quick checks
+        run: npm test
+      - name: Robot browser walks through every feature
+        run: npm run e2e
+        env:
+          SHOTS: ${{ github.workspace }}/shots
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: ignore
+          retention-days: 7
