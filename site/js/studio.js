@@ -274,7 +274,7 @@ function download(name, obj) {
 }
 
 // The sealed letters file with every published edit baked in.
-export function permanentSealed() {
+function permanentSealed() {
   const out = clone(sealed);
   out.letters = out.letters.map((L) => clone(entryFor(sealed, S.edits, L.day)));
   const w = wordsFor(sealed, S.edits);

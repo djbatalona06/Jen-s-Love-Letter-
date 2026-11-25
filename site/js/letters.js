@@ -2,7 +2,7 @@
 // readable is on the page until the right PIN opens them.
 import { $, esc, toast } from './util.js';
 import { CONFIG } from './config.js';
-import { now, previewAll } from './clock.js';
+import { previewAll } from './clock.js';
 import { readLetter } from './crypto.js';
 import { getSealed, requireKey, todayIndex, isAdmin, hasKey, hasAdminBox } from './gate.js';
 import { reveal } from './reveal.js';

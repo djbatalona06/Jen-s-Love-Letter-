@@ -192,5 +192,4 @@ export function resizeGlobe() {
 
 // No drawing while the globe is out of sight: saves the phone's battery.
 export function pauseGlobe() { if (g) g.pauseAnimation(); }
-export function resumeGlobe() { if (g) g.resumeAnimation(); }
-export const globeReady = () => !!g;
+function resumeGlobe() { if (g) g.resumeAnimation(); }

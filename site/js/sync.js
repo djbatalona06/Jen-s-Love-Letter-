@@ -82,8 +82,6 @@ async function keysNow() {
   return saved;
 }
 
-// True when sync can run without the PIN (this phone kept its sync-only keys).
-export const canSyncLocked = () => !!saved;
 
 async function post(token, body) {
   const r = await fetch(API, {
@@ -216,8 +214,6 @@ function link(newCode) {
 
 export const isLinked = () => !!code;
 export const linkCode = () => code;
-export const lastSynced = () => st.at;
-export const syncProblem = () => problem;
 
 export function openSync() { drawDialog(); openDialog($('#d-sync')); }
 export function makeLink() { link(makeCode()); }
