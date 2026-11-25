@@ -3,7 +3,7 @@
 #   1. quick checks (no browser): the lock maths, sync rules, published edits, sun position, app files;
 #   2. a robot browser walks through the whole book on a local copy (test PINs only, nothing real),
 #      one step per promised feature (the list is at the top of tools/e2e.mjs).
-# If a step fails, its screenshots are attached to the run ("screenshots").
+# If a step fails, its screenshots are attached to the run ("screenshots"), when GitHub has room.
 name: Tests
 
 on:
@@ -24,8 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -39,8 +39,11 @@ jobs:
         run: npm run e2e
         env:
           SHOTS: ${{ github.workspace }}/shots
-      - name: Keep the screenshots
-        if: always()
+      # Only when a step failed (screenshots of a green run are not needed), and never able to
+      # turn the check red itself: GitHub's file storage for this account can be full.
+      - name: Keep the screenshots of what failed
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: screenshots
