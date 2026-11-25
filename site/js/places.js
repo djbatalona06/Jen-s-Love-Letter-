@@ -1,10 +1,13 @@
-// The Map tab: a 3D globe (the main view) or a flat map (street or satellite) for pins,
-// plus the 195-country checklist. Pins are color-coded by kind (pincats.js) and carry a note.
+// The Map tab: a 3D Earth (the main view) and a flat Leaflet map for pins, plus the 195-country
+// checklist. Pins are color-coded by kind (pincats.js) and carry a note.
+// Zoom in close on the globe and it hands over to the flat map at the same spot; zoom the flat
+// map all the way out (or tap "Back to the globe") and the globe comes back, facing that spot.
+// Flat map pictures: OpenStreetMap streets, EOX satellite, and three from NASA (GIBS).
 import { $, $$, esc, uid, fmtDay, localISO, downscale, here, isImg, openDialog, toast } from './util.js';
 import { S, save, remove } from './store.js';
 import { COUNTRIES } from './countries.js';
 import { PIN_CATS, catOf, colorOf } from './pincats.js';
-import { showGlobe, drawGlobe, resizeGlobe } from './globe.js';
+import { showGlobe, drawGlobe, resizeGlobe, flyTo, pulse, pauseGlobe } from './globe.js';
 
 const visited = () => new Set(S.countries.map((c) => c.id));
 export const countryCount = () => { const v = visited(); return COUNTRIES.filter((c) => v.has(c)).length; };
@@ -12,8 +15,10 @@ export const countryCount = () => { const v = visited(); return COUNTRIES.filter
 let map = null;            // the Leaflet map, made the first time the flat view opens
 let layer = null;          // the group that holds the pin markers
 let view = 'globe';        // 'globe' (the main view) or 'flat'
-let base = 'street';       // flat map look: 'street' or 'satellite'
-const tiles = {};          // the two Leaflet tile layers, made once
+let base = 'street';       // flat map look: one of BASES
+const tiles = {};          // the Leaflet tile layers, made once each
+let handedOff = false;     // the flat map came from zooming in on the globe
+const BASES = ['street', 'satellite', 'nasa', 'night', 'today'];
 const hiddenCats = new Set();
 
 const visiblePins = () => S.pins.filter((p) => !hiddenCats.has(catOf(p)));
@@ -27,15 +32,42 @@ export function setMapTab(tab) {
   if (tab === 'places') onMapShown();
 }
 
-export function setMapView(v) {
+// at = {lat, lng, zoom}: where the newly shown view should look (the hand-over between views).
+export function setMapView(v, at) {
+  if (v === 'globe' && view === 'flat' && map && !at) {
+    const c = map.getCenter();
+    at = { lat: c.lat, lng: c.wrap().lng };
+  }
+  if (v !== 'flat') handedOff = false;
   view = v;
   $$('[data-act=map-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
   $('#map').hidden = v !== 'flat';
   $('#globe').hidden = v !== 'globe';
   $('#baseSeg').hidden = v !== 'flat';
-  $('#map-hint').textContent = v === 'flat' ? 'or tap the map to pin somewhere else' : 'or tap the globe to pin somewhere else';
+  $('#toGlobe').hidden = v !== 'flat';
+  $('#map-hint').textContent = v === 'flat' ? 'or tap the map to pin somewhere else' : 'or tap the globe to pin somewhere else (zoom in close for the flat map)';
+  const box = $(v === 'flat' ? '#map' : '#globe');
+  box.classList.remove('fade-in'); void box.offsetWidth; box.classList.add('fade-in');
+  if (v !== 'globe') pauseGlobe();                     // showGlobe() starts it again
   onMapShown();
+  if (!at) return;
+  if (v === 'flat' && map) map.setView([at.lat, at.lng], at.zoom || 5, { animate: false });
+  if (v === 'globe') flyTo(at.lat, at.lng, 1.6, 1200);
 }
+
+// Zoomed in close on the globe: the flat map takes over at the same spot.
+function closeUp(c) {
+  const zoom = Math.max(4, Math.min(8, Math.round(Math.log2(2.5 / Math.max(c.altitude, 0.02))) + 3));
+  if (!map) pendingView = { lat: c.lat, lng: c.lng, zoom };
+  setMapView('flat', { lat: c.lat, lng: c.lng, zoom });
+  handedOff = true;
+  if (base === 'street') setBase('satellite');          // from space to the ground: the photo look first
+  toast('Closer up on the flat map. Zoom out all the way to go back to the globe.');
+}
+let pendingView = null;
+
+// The Map tab was left: stop drawing the globe.
+export function onMapHidden() { pauseGlobe(); }
 
 // Leaflet cannot measure itself while hidden, so build it (or re-measure) once it is visible.
 export function onMapShown() {
@@ -43,7 +75,7 @@ export function onMapShown() {
   if (view === 'flat') {
     if (!map) initMap(); else map.invalidateSize();
   } else {
-    showGlobe($('#globe'), visiblePins(), { onPin: placeDetail, onPick: openPlaceForm })
+    showGlobe($('#globe'), visiblePins(), { onPin: placeDetail, onPick: openPlaceForm, onCloseUp: closeUp })
       .catch(() => { toast('The globe could not load here. Showing the flat map.'); setMapView('flat'); });
   }
 }
@@ -69,16 +101,41 @@ function initMap() {
     maxZoom: 19, maxNativeZoom: 14,
     attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless - https://s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)'
   });
+  // NASA pictures of the whole Earth (GIBS: free, no key, public domain). Sharp to about a
+  // country, then Leaflet enlarges them. They need the internet; offline, only tiles seen before show.
+  const GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/';
+  const nasa = 'Imagery: <a href="https://earthdata.nasa.gov/gibs">NASA EOSDIS GIBS</a>';
+  tiles.nasa = window.L.tileLayer(GIBS + 'BlueMarble_ShadedRelief_Bathymetry/default//GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg', {
+    maxZoom: 19, maxNativeZoom: 8, attribution: nasa + ' · Blue Marble'
+  });
+  tiles.night = window.L.tileLayer(GIBS + 'VIIRS_CityLights_2012/default//GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg', {
+    maxZoom: 19, maxNativeZoom: 8, attribution: nasa + ' · Earth at night'
+  });
+  tiles.today = window.L.tileLayer(GIBS + 'MODIS_Terra_CorrectedReflectance_TrueColor/default/' + yesterday() + '/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg', {
+    maxZoom: 19, maxNativeZoom: 9, attribution: nasa + ' · Terra satellite, ' + yesterday()
+  });
+  Object.entries(tiles).forEach(([k, t]) => {
+    let bad = 0;
+    t.on('tileerror', () => { if (++bad === 6 && base === k) toast('These map pictures are not loading right now. Try another look.'); });
+  });
   tiles[base].addTo(map);
   layer = window.L.layerGroup().addTo(map);
   map.on('click', (e) => openPlaceForm({ lat: e.latlng.lat, lng: e.latlng.wrap().lng }));
+  // Zoomed all the way out after coming down from the globe: back up to the globe.
+  map.on('zoomend', () => { if (handedOff && view === 'flat' && map.getZoom() <= 2) setMapView('globe'); });
   drawMarkers();
-  if (S.pins.length) map.fitBounds(window.L.latLngBounds(S.pins.map((p) => [p.lat, p.lng])).pad(0.3), { maxZoom: 6 });
+  if (pendingView) { map.setView([pendingView.lat, pendingView.lng], pendingView.zoom, { animate: false }); pendingView = null; }
+  else if (S.pins.length) map.fitBounds(window.L.latLngBounds(S.pins.map((p) => [p.lat, p.lng])).pad(0.3), { maxZoom: 6 });
+}
+
+// The newest whole-Earth satellite picture is from yesterday (UTC), so it is always complete.
+function yesterday() {
+  return new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 }
 
 // Street map or satellite pictures on the flat map.
 export function setBase(b) {
-  const next = b === 'satellite' ? 'satellite' : 'street';
+  const next = BASES.includes(b) ? b : 'street';
   if (map && next !== base) { map.removeLayer(tiles[base]); tiles[next].addTo(map); }
   base = next;
   $$('[data-act=map-base]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.base === base)));
@@ -187,6 +244,7 @@ export async function savePlace(e) {
   if (photo) p.photo = photo;
   S.pins.push(p);
   hiddenCats.delete(p.cat);
+  setTimeout(() => pulse(p), 300);
   f.reset();
   $('#d-place').close();
   if (map) map.closePopup();
@@ -200,6 +258,7 @@ export function placeDetail(id) {
   const p = S.pins.find((x) => x.id === id);
   if (!p) return;
   if (map) map.closePopup();
+  if (view === 'globe') { flyTo(p.lat, p.lng, 1.2); pulse(p); }
   const body = $('#pv-body');
   body.innerHTML =
     '<div class="row between"><h2></h2><button type="button" class="btn small" data-act="close-dialog" aria-label="Close">✕</button></div>' +

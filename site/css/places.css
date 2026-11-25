@@ -11,7 +11,12 @@
 .map-bar .seg { margin: 0; }
 .map, .globe { width: 100%; height: 460px; border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
 .map { background: #E8EEF0; z-index: 0; }
-.globe { background: #04070f; cursor: grab; }
+.globe { background: #02040a; cursor: grab; }
+.map-stage { position: relative; }
+.map-float { position: absolute; top: 10px; right: 10px; z-index: 500; box-shadow: var(--lift); }
+.fade-in { animation: viewIn 450ms ease both; }
+@keyframes viewIn { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+#baseSeg { flex-wrap: wrap; }
 .legend { gap: 6px; }
 .legend-chip { display: inline-flex; align-items: center; gap: 6px; }
 .legend-chip .n { color: var(--muted); font-weight: 700; }

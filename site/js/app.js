@@ -4,7 +4,7 @@ import { load, onChange, S } from './store.js';
 import { loadSealed, lockNow, onLockChange, hasKey, isAdmin } from './gate.js';
 import { renderAdvent, setFilter, archiveAdvent, openAdvent } from './letters.js';
 import { renderOwn, archiveOwn, startComposer, saveLetter, onRuleChange, geoIntoLetter, openOwn, checkUnlocks } from './composer.js';
-import { setMapTab, setMapView, setBase, onMapShown, onResize, toggleCat, fillCatSelect, renderPins, renderCountries, toggleCountry, pinHere, fillFormHere, savePlace, placeDetail } from './places.js';
+import { setMapTab, setMapView, setBase, onMapShown, onMapHidden, onResize, toggleCat, fillCatSelect, renderPins, renderCountries, toggleCountry, pinHere, fillFormHere, savePlace, placeDetail } from './places.js';
 import { renderBucket, renderIdea, saveIdea, setCat, addItem, toggleDone, removeItem, spin, wheelDone } from './bucket.js';
 import { initSync, openSync, makeLink, submitLink, unlink, syncButton } from './sync.js';
 import { setDecor } from './decor.js';
@@ -49,7 +49,7 @@ function showTab(name) {
   });
   window.scrollTo(0, 0);
   playEarth(name === 'map');
-  if (name === 'map') onMapShown();
+  if (name === 'map') onMapShown(); else onMapHidden();
 }
 
 // The spinning Earth video plays only while the Map tab is open, and never for
