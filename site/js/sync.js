@@ -5,16 +5,20 @@
 //   - One phone makes a link code; the other types it. The code says WHICH book on the server.
 //   - Every pin, note, bucket item, country, letter you wrote and "opened" mark is locked with a
 //     key made from the letters key K before it leaves the phone. The server sees scrambled text.
-//   - So sync needs K: it runs once the book is unlocked with today's PIN (or the admin PIN).
-//   - It runs a moment after every change, when the page comes back into view, and on unlock.
+//   - The sync keys are made from K. After the first unlock, this phone keeps them (sync-only:
+//     they open the synced items but can never give back K or open a letter), so from then on
+//     sync runs the moment the app opens, before anyone types a PIN.
+//   - It runs at start, a moment after every change, when the page comes back into view, on
+//     unlock, and once a minute while the page is open (so published letter edits arrive soon).
 import { $, toast, openDialog } from './util.js';
-import { S, save, onSaved, replaceState, sanitize } from './store.js';
+import { S, save, onSaved, replaceState, sanitize, kvGet, kvPut, kvDel } from './store.js';
 import { currentKey, onLockChange, requireKey } from './gate.js';
 import { syncToken, syncKeys, itemKey, sealItem, openItem } from './crypto.js';
 import { applyIncoming, localPayloads, KINDS } from './merge.js';
 
 const CODE_KEY = 'ob-sync-code';
 const STATE_KEY = 'ob-sync-state';
+const KEYS_KV = 'sync-keys';       // IndexedDB: this phone's sync-only keys (CryptoKey objects)
 const API = 'api/sync';
 const MAX_BLOB = 1900000;          // the database keeps up to 2 MB per item
 const MAX_BATCH = 3000000;         // send at most ~3 MB per request
@@ -34,6 +38,7 @@ let again = false;
 let timer = 0;
 let problem = '';
 let cached = null;                 // { K, keys } so the sync keys are made once per unlock
+let saved;                         // the kept sync-only keys: undefined = not looked yet, null = none
 
 const keep = () => store.set(STATE_KEY, JSON.stringify(st));
 
@@ -61,12 +66,22 @@ export function normalizeCode(t) {
 
 /* ---------- the sync itself ---------- */
 
+const isKeys = (k) => !!k && typeof k === 'object' && k.enc instanceof CryptoKey && k.mac instanceof CryptoKey;
+
 async function keysNow() {
   const K = currentKey();
-  if (!K) return null;
-  if (!cached || cached.K !== K) cached = { K, keys: await syncKeys(K) };
-  return cached.keys;
+  if (K) {
+    if (!cached || cached.K !== K) {
+      cached = { K, keys: await syncKeys(K) };
+      saved = cached.keys;
+      kvPut(KEYS_KV, cached.keys);                  // keep them for the next time the app opens
+    }
+    return cached.keys;
+  }
+  if (saved === undefined) { const k = await kvGet(KEYS_KV); saved = isKeys(k) ? k : null; }
+  return saved;
 }
+
 
 async function post(token, body) {
   const r = await fetch(API, {
@@ -171,7 +186,7 @@ function setStatus(text) {
   if (!el) return;
   el.textContent = text
     || (!code ? 'Sync is off'
-      : !currentKey() ? 'Sync waits for the PIN'
+      : !currentKey() && !saved ? 'Sync waits for the PIN'
         : problem || (st.at ? 'Synced ' + ago(st.at) : 'Not synced yet'));
   const d = $('#sync-detail');
   if (d) d.textContent = el.textContent + '.';
@@ -180,6 +195,7 @@ function setStatus(text) {
 /* ---------- the "Keep both phones in step" dialog ---------- */
 
 function drawDialog() {
+  if (!$('#sync-off')) { setStatus(); return; }      // a page without the sync dialog
   $('#sync-off').hidden = !!code;
   $('#sync-on').hidden = !code;
   $('#sync-code').textContent = code;
@@ -195,6 +211,9 @@ function link(newCode) {
   if (currentKey()) syncNow();
   else toast('Linked. Sync starts once the book is unlocked with the PIN.');
 }
+
+export const isLinked = () => !!code;
+export const linkCode = () => code;
 
 export function openSync() { drawDialog(); openDialog($('#d-sync')); }
 export function makeLink() { link(makeCode()); }
@@ -213,7 +232,18 @@ export function unlink() {
   store.drop(CODE_KEY);
   store.drop(STATE_KEY);
   st = freshState();
+  saved = null;
+  cached = null;
+  kvDel(KEYS_KV);
   drawDialog();
+}
+
+// Link this browser with a code typed somewhere other than the sync dialog (the admin page).
+export function linkWith(text) {
+  const c = normalizeCode(text);
+  if (!c) return false;
+  link(c);
+  return true;
 }
 
 export async function syncButton() {
@@ -229,5 +259,7 @@ export function initSync() {
   window.addEventListener('focus', () => syncNow());
   window.addEventListener('online', () => syncNow());
   setInterval(() => setStatus(), 30000);
+  setInterval(() => { if (!document.hidden) syncNow(); }, 60000);
   setStatus();
+  syncNow();                       // at start: works before the PIN once this phone kept its keys
 }

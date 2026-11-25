@@ -7,6 +7,13 @@
   <meta name="description" content="A little collection of us.">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#FAF8F2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Our Book">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
@@ -29,6 +36,7 @@
           <button id="syncStatus" class="status sync-status" type="button" data-act="sync-open" aria-live="polite">Sync is off</button>
         </div>
         <button id="lockBtn" class="btn small" type="button" hidden>Lock again</button>
+        <button id="installBtn" class="btn small" type="button" hidden>Install app</button>
       </div>
     </div>
     <nav class="tabs wrap" id="tabs" aria-label="Sections">
@@ -105,14 +113,20 @@
             <button class="chip" aria-pressed="true" data-act="map-view" data-view="globe" type="button">Globe</button>
             <button class="chip" aria-pressed="false" data-act="map-view" data-view="flat" type="button">Flat map</button>
           </div>
-          <div class="seg view" id="baseSeg" role="group" aria-label="Street map or satellite" hidden>
+          <div class="seg view" id="baseSeg" role="group" aria-label="Flat map pictures" hidden>
             <button class="chip" aria-pressed="true" data-act="map-base" data-base="street" type="button">Street</button>
             <button class="chip" aria-pressed="false" data-act="map-base" data-base="satellite" type="button">Satellite</button>
+            <button class="chip" aria-pressed="false" data-act="map-base" data-base="nasa" type="button">NASA Earth</button>
+            <button class="chip" aria-pressed="false" data-act="map-base" data-base="night" type="button">Night lights</button>
+            <button class="chip" aria-pressed="false" data-act="map-base" data-base="today" type="button">Yesterday from space</button>
           </div>
           <div id="legend" class="chips legend" role="group" aria-label="Pin colors. Tap one to hide or show it."></div>
         </div>
-        <div id="globe" class="globe" role="region" aria-label="Globe. Drag to spin, tap to pin a place."></div>
-        <div id="map" class="map" role="region" aria-label="Map. Tap it to pin a place." hidden></div>
+        <div class="map-stage">
+          <div id="globe" class="globe" role="region" aria-label="Globe. Drag to spin, pinch or scroll to zoom, tap to pin a place."></div>
+          <div id="map" class="map" role="region" aria-label="Map. Tap it to pin a place." hidden></div>
+          <button id="toGlobe" class="btn small map-float" type="button" data-act="map-view" data-view="globe" hidden>Back to the globe</button>
+        </div>
         <div class="toolbar">
           <button class="btn" type="button" data-act="pin-here">Pin where I am</button>
           <span class="meta" id="map-hint">or tap the globe to pin somewhere else</span>
@@ -316,9 +330,27 @@
     </div>
   </dialog>
 
+  <!-- put the book on the home screen (iPhone: Safari has no install button, so here are the steps) -->
+  <dialog id="d-install" class="small">
+    <div class="dlg">
+      <div class="row between">
+        <h2>Put Our Book on your home screen</h2>
+        <button type="button" class="btn small" data-act="close-dialog" aria-label="Close">✕</button>
+      </div>
+      <ol class="steps">
+        <li>Open this page in <strong>Safari</strong>.</li>
+        <li>Tap the <strong>Share</strong> button (the square with an arrow pointing up).</li>
+        <li>Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+      </ol>
+      <p class="note">Then open Our Book from its icon. It works like an app, full screen, and opens even with no internet.</p>
+    </div>
+  </dialog>
+
+  <div id="updateBar" class="update-bar" role="status" hidden>A new version of Our Book is ready. <button class="btn small solid" type="button" id="updateGo">Refresh</button></div>
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/pwa.js"></script>
 </body>
 </html>

@@ -208,3 +208,32 @@ test('the decor.json in the repo is clean, and every look it uses exists in the 
   }
   setDecor({});
 });
+
+/* ---------- published letter edits and the phone's sync-only keys ---------- */
+
+test('a published letter edit travels, the newer one wins, and "back to the original" travels too', () => {
+  const admin = book(), jen = book();
+  const v1 = { id: 'day-9', day: 9, u: 100, entry: { day: 9, title: 'One', iv: 'a', ct: 'b' } };
+  admin.edits.push(v1);
+  const sent = localPayloads(admin).find((x) => x.kind === 'edit');
+  assert.ok(sent, 'edits are synced');
+  applyIncoming(jen, 'edit', 'day-9', sent.payload);
+  assert.equal(jen.edits[0].entry.title, 'One');
+  applyIncoming(jen, 'edit', 'day-9', { ...v1, u: 50, entry: { ...v1.entry, title: 'Older' } });
+  assert.equal(jen.edits[0].entry.title, 'One', 'an older edit arriving late does not win');
+  removeItem(admin, 'edit', 'day-9', 200);
+  applyIncoming(jen, 'edit', 'day-9', localPayloads(admin).find((x) => x.kind === 'edit').payload);
+  assert.equal(jen.edits.length, 0);
+});
+
+test('the sync-only keys a phone keeps can never be read out, and cannot open a letter', async () => {
+  const { S, K } = await C.createVault('424242', 1000);
+  const sealed = await C.sealLetters({ S, K, plain: [{ day: 1, title: 'T', quote: 'q', body: ['SECRET'], poem: ['p'] }], startDay: 20000, count: 2, iter: 1000, tz: 'America/New_York' });
+  const keys = await C.syncKeys(K);
+  assert.equal(keys.enc.extractable, false);
+  assert.equal(keys.mac.extractable, false);
+  // the letter is locked with K itself; the sync key is a different key made one way from K
+  const raw = await crypto.subtle.exportKey('raw', await crypto.subtle.importKey('raw', K, 'AES-GCM', true, ['decrypt']));
+  assert.equal(new Uint8Array(raw).length, 32);
+  await assert.rejects(() => crypto.subtle.decrypt({ name: 'AES-GCM', iv: C.unb64(sealed.letters[0].iv), additionalData: new TextEncoder().encode('letter|1') }, keys.enc, C.unb64(sealed.letters[0].ct)));
+});

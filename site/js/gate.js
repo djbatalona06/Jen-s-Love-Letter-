@@ -49,6 +49,13 @@ export async function loadSealed() {
   return sealed;
 }
 
+// The admin page hands over the key after the admin logs in, so sync and publishing work there.
+export function setKey(k, opts = {}) {
+  K = k;
+  admin = !!opts.admin;
+  ping();
+}
+
 export function lockNow() {
   K = null;
   admin = false;

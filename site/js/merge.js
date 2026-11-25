@@ -8,7 +8,7 @@
 //   - adding the same thing again after a delete (newer time) brings it back.
 
 // kind -> the list in the book that holds it
-export const KINDS = { letter: 'letters', pin: 'pins', bucket: 'bucket', read: 'reads', country: 'countries' };
+export const KINDS = { letter: 'letters', pin: 'pins', bucket: 'bucket', read: 'reads', country: 'countries', edit: 'edits' };
 
 const tkey = (kind, id) => kind + ':' + id;
 

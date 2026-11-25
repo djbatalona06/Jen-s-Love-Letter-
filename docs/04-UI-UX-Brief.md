@@ -18,3 +18,6 @@ Warm cream paper, sage greens, serif headings (Lora), friendly sans labels (Nuni
 - **Phone:** one column, 16px gutters, fixed bottom tab bar, no sideways scroll (checked at 390px).
 - **Accessibility:** real buttons, `aria-current` on the tab, `aria-pressed` on chips, `aria-disabled` on locked cards, visible focus ring, native `<dialog>`, reduced-motion respected (no snow, no animation).
 - **Words:** friendly and short. Wrong PIN says "That PIN does not open the letters."
+- **Letter studio (admin):** boxes on the left, live preview on the right (stacked on a phone). Badge says "Not published yet" (red), "Published edit" (green) or "The original letter".
+- **The Earth:** near-black space with stars, blue atmosphere glow, real day and night with city lights, a small sun glint on the oceans, a faint sunset tint on the evening line. Views cross-fade when the globe hands over to the flat map.
+- **App:** icon = a sealed love letter (cream envelope, cranberry wax heart) on the book's green; full screen, cream status bar.

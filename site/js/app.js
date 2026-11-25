@@ -1,13 +1,14 @@
 // Wires everything together: tabs, clicks, forms, and the first load.
 import { $, $$, toast } from './util.js';
-import { load, onChange } from './store.js';
+import { load, onChange, S } from './store.js';
 import { loadSealed, lockNow, onLockChange, hasKey, isAdmin } from './gate.js';
 import { renderAdvent, setFilter, archiveAdvent, openAdvent } from './letters.js';
 import { renderOwn, archiveOwn, startComposer, saveLetter, onRuleChange, geoIntoLetter, openOwn, checkUnlocks } from './composer.js';
-import { setMapTab, setMapView, setBase, onMapShown, onResize, toggleCat, fillCatSelect, renderPins, renderCountries, toggleCountry, pinHere, fillFormHere, savePlace, placeDetail } from './places.js';
+import { setMapTab, setMapView, setBase, onMapShown, onMapHidden, onResize, toggleCat, fillCatSelect, renderPins, renderCountries, toggleCountry, pinHere, fillFormHere, savePlace, placeDetail } from './places.js';
 import { renderBucket, renderIdea, saveIdea, setCat, addItem, toggleDone, removeItem, spin, wheelDone } from './bucket.js';
 import { initSync, openSync, makeLink, submitLink, unlink, syncButton } from './sync.js';
 import { setDecor } from './decor.js';
+import { looksWithEdits } from './edits.js';
 import { breakSeal, deleteFromReveal } from './reveal.js';
 
 /* ---------- drawing ---------- */
@@ -18,7 +19,10 @@ function renderArchive() {
   $('#archiveList').innerHTML = items.join('');
 }
 
+let baseDecor = {};       // data/decor.json; published card looks from the admin go on top
+
 function render() {
+  setDecor(looksWithEdits(baseDecor, S.edits));
   renderAdvent();
   renderOwn();
   renderArchive();
@@ -45,7 +49,7 @@ function showTab(name) {
   });
   window.scrollTo(0, 0);
   playEarth(name === 'map');
-  if (name === 'map') onMapShown();
+  if (name === 'map') onMapShown(); else onMapHidden();
 }
 
 // The spinning Earth video plays only while the Map tab is open, and never for
@@ -134,7 +138,7 @@ onChange(render);
 async function loadDecor() {
   try {
     const r = await fetch('data/decor.json', { cache: 'no-cache' });
-    if (r.ok) setDecor(await r.json());
+    if (r.ok) baseDecor = await r.json();
   } catch (e) { /* keep the usual looks */ }
 }
 
@@ -146,6 +150,8 @@ async function loadDecor() {
   await loadSealed();
   renderLock(hasKey());
   render();
+  const start = location.hash.slice(1);                 // app shortcuts open #map or #bucket
+  if (['letters', 'map', 'bucket'].includes(start)) showTab(start);
   checkUnlocks();
   setInterval(() => { checkUnlocks(); renderAdvent(); renderIdea(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkUnlocks(); renderAdvent(); renderIdea(); } });

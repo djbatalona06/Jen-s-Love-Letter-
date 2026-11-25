@@ -1,0 +1,22 @@
+{
+  "name": "Our Book",
+  "short_name": "Our Book",
+  "description": "A little collection of us: letters, our map and our bucket list.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF8F2",
+  "theme_color": "#FAF8F2",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Letters", "url": "./#letters", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Our map", "url": "./#map", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Bucket list", "url": "./#bucket", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

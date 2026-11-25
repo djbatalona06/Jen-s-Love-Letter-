@@ -19,13 +19,16 @@ The admin's letter editor replaces one `letters[i]`; `wraps` never change becaus
 Every field is optional. Unknown topper -> `star`, unknown shape -> `card`, unknown color or extra -> ignored.
 
 ## Browser storage (`love-letter-book` / `kv` / `book`)
-`{ letters[], pins[], countries[], bucket[], reads[], gone{} }`
+`{ letters[], pins[], countries[], bucket[], reads[], edits[], gone{} }`
 - letter: `{ id, created, u, title, rule{type: none|date|place, at | lat,lng,radius,placeName}, hideRule, nPhotos, box{iv,ct}, unlockedAt?, openedAt? }` (`box` = `{body, photos[]}` locked with K). Old `goal` rules become `none`.
 - pin: `{ id, u, title, note, date, lat, lng, cat?, photo? }` (`cat` = date|trip|first|home|someday, the pin color)
 - bucket: `{ id, created, u, text, cat: date|trip|country|other, done }`
 - country: `{ id: name, u }` (was `{name: true}`)
 - read: `{ id: "day-N", day, openedAt, u }` (an opened advent letter; was localStorage `jen-advent-read`)
+- edit: `{ id: "day-N", day, entry: {day, title, iv, ct}, look?: {topper, shape, color, extras[]}, u }` (a letter the admin published; `entry` has the same shape as a `letters.sealed.json` letter) or `{ id: "words", hello?, signoff?, u }`
 - gone: `{ "pin:<id>": u, ... }` tombstones, so a delete reaches the other phone
+
+Same IndexedDB store, key `sync-keys`: `{ enc, mac }`, the phone's sync-only CryptoKeys (cannot be read out).
 
 `localStorage`: `ob-pin-tries` / `ob-admin-tries` (wrong-PIN counters), `ob-admin-box` (K locked with the admin PIN), `ob-sync-code`, `ob-sync-state` (`{rev, sent{}, at}`).
 `sessionStorage`: `ob-admin-k` (K for an admin tab, this tab only).
