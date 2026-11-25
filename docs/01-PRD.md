@@ -8,11 +8,11 @@
 1. **Letters tab** in the Framer look: hero, `N / 24 opened` counter, All / Ready chips, 24 cards, "Our little archive".
 2. **PIN-only opening.** A letter opens only when today's 4-digit rotating PIN is typed. It changes every 24 hours.
 3. **Date lock kept.** Letter N also waits for December N.
-4. **Admin PIN.** The admin sets a personal PIN on a first-run screen. Logged in, the admin sees today's PIN, can read any letter on any date (in any tab of that browser, by typing the admin PIN), can edit a letter's words, choose each card's look, and seal letters.
+4. **Admin PIN.** The admin sets a personal PIN on a first-run screen. Logged in, the admin sees today's PIN, can read any letter on any date (in any tab of that browser, by typing the admin PIN), can change any letter's words and card look in the **Letter studio** with a live preview (card, envelope, opened letter) and **publish** it straight to Jen's phone through sync, no redeploy. Also seals letters.
 5. **Letters we wrote.** Either of them can write a letter with photos. It is locked behind the same PIN and may also wait for a date or a place.
-6. **Map** (3D globe first, flat street or satellite map, colored pins with date and note, 195-country checklist), **Bucket** (today's date idea, filters, date roulette).
-7. **Sync.** Pins, notes, bucket, countries, letters they wrote and which advent letters were opened stay the same on both phones (link code once). The server only stores encrypted data.
-8. Works on a phone (one column, bottom tab bar) and offline once loaded.
+6. **Map** (a realistic 3D Earth first: real day and night, city lights, ocean glint, stars; zoom in close and it hands over to the flat Leaflet map at the same spot; flat map looks: street, satellite and three NASA looks; colored pins with date and note; 195-country checklist), **Bucket** (today's date idea, filters, date roulette).
+7. **Sync.** Pins, notes, bucket, countries, letters they wrote and which advent letters were opened stay the same on both phones (link code once). After the first unlock a phone syncs the moment it opens, before the PIN. The server only stores encrypted data.
+8. **An app on the phone (PWA):** installs to the home screen (icon, full screen, shortcuts), opens with no internet, and offers "Refresh" when a new version is out.
 
 ## Not doing
 No accounts, no analytics, no readable data on any server. (The Us page with goals, achievements, unlock alerts and snow was removed in November 2026.)

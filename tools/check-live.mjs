@@ -34,7 +34,7 @@ await check('home page loads with its safety headers', async () => {
 
 await check('this is the newest build (Map, idea card, sync; no Us tab)', async () => {
   const html = await page.content();
-  ['id="idea-text"', 'id="globe"', 'id="earth"', 'id="syncStatus"', 'data-act="map-base"'].forEach((k) =>
+  ['id="idea-text"', 'id="globe"', 'id="earth"', 'id="syncStatus"', 'data-act="map-base"', 'rel="manifest"', 'id="toGlobe"'].forEach((k) =>
     must(html.includes(k), 'missing ' + k + ': Cloudflare is serving an OLD build (see README, "Deploy")'));
   must(!html.includes('data-tab="us"'), 'the Us tab is still there: Cloudflare is serving an OLD build');
   const js = await (await page.request.get(BASE + '/js/bucket.js')).text();
@@ -75,13 +75,36 @@ await check('Map: Leaflet draws real street tiles, then satellite tiles', async 
   await page.click('[data-act=map-base][data-base=street]');
 });
 
+await check('Map: the three NASA map looks load (GIBS)', async () => {
+  for (const b of ['nasa', 'night', 'today']) {
+    await page.click('[data-act=map-base][data-base=' + b + ']');
+    if (isLocal) { await page.waitForSelector('#map img.leaflet-tile[src*="gibs.earthdata.nasa.gov"]', { state: 'attached' }); continue; }
+    await page.waitForFunction(() => [...document.querySelectorAll('#map img.leaflet-tile')]
+      .some((i) => /gibs\.earthdata/.test(i.src) && i.complete && i.naturalWidth > 0), null, { timeout: 30000 })
+      .catch(() => { throw new Error('NASA "' + b + '" tiles did not load (see README, "NASA map looks")'); });
+  }
+  await page.click('[data-act=map-base][data-base=street]');
+});
+
 await check('Map: the color legend shows all 5 pin kinds', async () => {
   must(await page.locator('#legend .legend-chip').count() === 5, 'legend is not 5 chips');
 });
 
-await check('Map: back to the globe', async () => {
+await check('Map: back to the globe, and it has the realistic day-and-night look', async () => {
   await page.click('[data-act=map-view][data-view=globe]');
   must(await page.isVisible('#globe canvas'), 'globe did not come back');
+  await page.waitForFunction(() => document.querySelector('#globe').dataset.look, null, { timeout: 30000 });
+  must(await page.getAttribute('#globe', 'data-look') === 'realistic', 'the globe fell back to the plain look');
+});
+
+await check('installable app: manifest, icons and the offline helper (service worker)', async () => {
+  const m = await (await page.request.get(BASE + '/manifest.webmanifest')).json();
+  must(m.display === 'standalone', 'manifest is not standalone');
+  for (const i of m.icons) must((await page.request.get(BASE + '/' + i.src)).ok(), 'missing icon ' + i.src);
+  must(await page.evaluate(() => navigator.serviceWorker.ready.then((r) => !!r.active)), 'no service worker');
+  const sw = await page.request.get(BASE + '/sw.js');
+  must(sw.ok(), 'sw.js status ' + sw.status());
+  if (!isLocal) must(/no-cache/.test(sw.headers()['cache-control'] || ''), 'sw.js may be cached: updates would be slow');
 });
 
 await check("Bucket: today's date idea is there", async () => {
