@@ -79,9 +79,35 @@ let contexts = [];                                  // closed after each step, s
 const step = async (name, fn) => {
   if (process.env.ONLY && !process.env.ONLY.split("|").some((w) => name.includes(w))) return;   // ONLY="words|other words" runs only those steps
   try { await fn(); console.log('ok   ' + name); }
-  catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 12).join('\n     ')); }
+  catch (e) {
+    failed++;
+    console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 12).join('\n     '));
+    await explain();
+  }
   finally { await Promise.all(contexts.map((c) => c.close().catch(() => {}))); contexts = []; }
 };
+// After a failure: what each open page looked like, printed in the log (GitHub may have no room
+// to keep screenshots, and a log line is enough to see what went wrong).
+async function explain() {
+  for (const c of contexts) {
+    for (const p of c.pages()) {
+      const s = await p.evaluate(() => {
+        const q = (sel) => document.querySelector(sel);
+        return {
+          url: location.pathname + location.search,
+          dialogs: [...document.querySelectorAll('dialog[open]')].map((d) => d.id),
+          envelope: q('#rv-env') ? { hidden: q('#rv-env').hidden, opening: q('#rv-env').dataset.opening || null } : null,
+          letterHidden: q('#rv-sheet') ? q('#rv-sheet').hidden : null,
+          toast: q('#toast') ? q('#toast').textContent : null,
+          lock: q('#lockStatus') ? q('#lockStatus').textContent : null,
+          offlineHelper: !!(navigator.serviceWorker && navigator.serviceWorker.controller)
+        };
+      }).catch((x) => ({ error: String(x.message).slice(0, 120) }));
+      console.log('     page: ' + JSON.stringify(s));
+    }
+  }
+}
+
 const newPage = async (viewport = { width: 1280, height: 900 }, ctx = null) => {
   ctx = ctx || await browser.newContext({ viewport });
   if (!contexts.includes(ctx)) contexts.push(ctx);
