@@ -9,7 +9,8 @@
 - **Crypto:** Web Crypto API only. PBKDF2-SHA256 (250,000 rounds) turns a PIN into an AES-GCM key. HMAC-SHA256 makes the rotating PIN.
 - **Storage:** IndexedDB (localStorage fallback) for the book, as an offline copy; D1 for the encrypted sync copy. The admin's K, locked with the admin PIN, in localStorage; K itself only in memory and in sessionStorage for an admin tab.
 - **Time:** every device agrees on "today" using the time zone in `site/js/config.js` (New York).
-- **Tests:** `node --test tools/test-*.mjs` (lock maths, merge rules, sync server, card looks) and `node tools/e2e.mjs` (Playwright, test PINs only, in-memory sync server).
+- **Tests:** `npm test` (lock maths, merge rules, sync server, card looks, published edits, sun, app files) and `npm run e2e` (Playwright, test PINs only, in-memory sync server). `package.json` holds only Playwright, for the checks; the site itself has no npm packages and no build step.
+- **GitHub Actions:** `.github/workflows/checks.yml` (Tests: every PR and push to main) and `.github/workflows/live.yml` (Live site: after each merge, daily, on demand; waits for Cloudflare to serve this commit's files byte for byte, then runs `tools/check-live.mjs`).
 - **Browser needs:** `<dialog>`, `crypto.subtle` (https or localhost), IndexedDB.
 
 ## Lock design

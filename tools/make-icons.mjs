@@ -1,10 +1,8 @@
 // Draws the app icons (PNG) from site/icons/icon.svg with the browser Playwright already has.
-// Run: node tools/make-icons.mjs   (needs Playwright: npm install --no-save playwright)
+// Run: node tools/make-icons.mjs   (run `npm install` once first)
 // "maskable" icons get extra margin, because Android may cut them into a circle or a squircle.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+import { chromium } from './need-playwright.mjs';
 
 const svg = readFileSync(new URL('../site/icons/icon.svg', import.meta.url), 'utf8');
 const url = 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');

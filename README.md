@@ -29,7 +29,7 @@ In November 2026 the live site was still the build from commit `7b3ff44`, which 
 
 1. Cloudflare dashboard → **Workers & Pages** → `jen-s-love-letter` → **Settings** → **Build**. Set the production branch to `main`. Deploy command: `npx wrangler deploy`.
 2. **Deployments**: open the newest build. If it failed, the log says why. Press **Retry** or push any commit to `main`.
-3. Check it: `node tools/check-live.mjs`. The first check says plainly if the live site is still an old build.
+3. Check it: `npm run check-live` (after `npm install` once). The first check compares the files the live site serves with the ones in this repo and says plainly if the live site is not this commit. GitHub also runs this by itself after every merge (see "Automatic checks").
 
 `wrangler.toml` now also has `main = "worker/index.js"` and the D1 database `jen-s-love-letter` (already made, table ready). Nothing else to set up.
 
@@ -54,16 +54,31 @@ The sealed file covers 730 days of PINs. The admin page warns you 60 days before
 
 A 4-digit PIN has only 10,000 possibilities. Someone who gets a copy of the sealed files could guess them offline. The private repo is the real protection. For more, put free Cloudflare Access in front of the site. Old plaintext copies of the letters stay in Git history, which is another reason to keep the repo private.
 
+## Automatic checks (GitHub)
+
+Two checks run on GitHub by themselves. Find them under the repo's **Actions** tab, and as green ticks or red crosses on each pull request.
+
+- **Tests**: on every pull request and every merge. Quick checks first (the lock maths, sync, published edits, app files), then a robot browser walks through the whole book on a test copy: letters and PINs, admin, the Letter studio, two-phone sync, card looks, the Earth and the map hand-off, the app opening with no internet. The list of which step proves which feature is at the top of `tools/e2e.mjs`. Red = something broke; open the run, the failing step says what, and its screenshots are attached (when GitHub has storage room left).
+- **Live site**: after every merge to `main`, every day, and whenever you press **Run workflow**. It waits up to 15 minutes for Cloudflare to serve exactly this commit's files, then checks every feature on the REAL site (including the NASA map pictures). Red on the first step = the deploy did not happen: see "Deploy" above.
+
+Tip: GitHub → **Settings** → **Branches** → add a rule for `main` and tick "Require status checks", choosing **Unit and browser checks**. Then nothing can be merged while the Tests check is red.
+
 ## For the curious
 
+Once, in the repo folder (it downloads Playwright, a robot browser):
+
 ```
-node --test tools/test-*.mjs        # fast checks: lock maths, sync and merge rules, published edits, sun position, app files
-node tools/e2e.mjs                  # a robot browser walks through a local copy (test PINs, pretend sync server, offline)
-ONLY="Letter studio" node tools/e2e.mjs   # just the steps whose names contain those words (| for several)
-node tools/check-live.mjs           # a robot browser checks the REAL site: newest build?, letters, globe, tiles, idea, sync
+npm install
 ```
 
-The last two need Playwright (`npm install --no-save playwright && npx playwright install chromium`).
+Then:
+
+```
+npm test                            # fast checks: lock maths, sync and merge rules, published edits, sun position, app files
+npm run e2e                         # a robot browser walks through a local copy (test PINs, pretend sync server, offline)
+ONLY="Letter studio" npm run e2e    # just the steps whose names contain those words (| for several)
+npm run check-live                  # the REAL site: is it this commit? letters, globe, NASA tiles, app, sync
+```
 
 Docs live in `docs/`.
 
@@ -82,7 +97,7 @@ The three NASA looks come from NASA GIBS (free, no key). If one shows nothing, N
 ## Remake the app icons
 
 ```
-node tools/make-icons.mjs
+npm run icons
 ```
 
 It draws `site/icons/*.png` from `site/icons/icon.svg`.

@@ -1,0 +1,16 @@
+{
+  "name": "our-book",
+  "private": true,
+  "type": "module",
+  "description": "Our Book: the site is plain files in site/. These scripts only run its checks.",
+  "scripts": {
+    "test": "node --test tools/test-*.mjs",
+    "e2e": "node tools/e2e.mjs",
+    "check-live": "node tools/check-live.mjs",
+    "icons": "node tools/make-icons.mjs",
+    "postinstall": "node tools/postinstall.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

@@ -1,0 +1,39 @@
+# "Live site": checks the REAL website after every merge to main, every day, and on demand.
+#   1. Waits (up to 15 minutes) until Cloudflare serves exactly the files of this commit.
+#      Still different after that? The deploy did not happen: this check goes red.
+#   2. Then checks every feature on the real site: letters, the realistic globe, street,
+#      satellite and NASA map tiles, the installable app, the sync server, the admin page.
+# It only reads the site. It never logs in or changes anything.
+name: Live site
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 15 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-site
+  cancel-in-progress: true
+
+jobs:
+  live:
+    name: Deployed and working
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Playwright
+        run: npm ci
+      - name: Install its robot browser (and the system libraries it needs)
+        run: npx playwright install --with-deps chromium
+      - name: Wait for Cloudflare, then check the real site
+        run: node tools/check-live.mjs --wait 900

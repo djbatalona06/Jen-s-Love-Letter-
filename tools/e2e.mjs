@@ -1,17 +1,32 @@
-// End-to-end check in a real browser. Run: node tools/e2e.mjs
+// End-to-end check in a real browser. Run: npm run e2e   (GitHub runs it on every pull request)
+//
+// What each promise is proved by (step names below):
+//   djbatalona06/Jen-s-Love-Letter- PR #10
+//     admin remembered in a new tab ........ "admin stays remembered in a NEW tab"
+//     admin opens any letter early .......... "admin opens any letter before its December day"
+//     globe first ........................... "phone 390px" (globe tap) and "the Earth"
+//     two-phone sync ........................ "two phones stay in sync"
+//     card looks ............................ "card looks" and "festive cards"
+//     letter edit ........................... "Letter studio" (replaced the old editor)
+//   djbatalona06/Jen-s-Love-Letter- PR #11
+//     installable app, opens offline ........ "installable app"
+//     realistic Earth, hand-off to the map,
+//     NASA map looks ........................ "the Earth"  (real NASA tiles: tools/check-live.mjs)
+//     Letter studio: live preview, publish,
+//     any date, back to the original ........ "Letter studio"
+//     sync on boot, before the PIN .......... "Letter studio" (Jen's phone reloads locked)
+//
 // It serves site/ locally and swaps in a TEST vault + TEST letters (made on the fly, never
 // written to disk), so no real PIN or real letter is involved. /api/sync runs the real sync
 // rules (worker/sync-core.js) on a pretend in-memory database.
 import http from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join, extname, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { createVault, sealLetters, pinForDay, dayIndex, readLetter } from '../site/js/crypto.js';
 import { handleSync, memoryStore } from '../worker/sync-core.js';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+import { chromium } from './need-playwright.mjs';
 
 const ROOT = resolve('site');
 const TZ = 'America/New_York';
@@ -64,9 +79,35 @@ let contexts = [];                                  // closed after each step, s
 const step = async (name, fn) => {
   if (process.env.ONLY && !process.env.ONLY.split("|").some((w) => name.includes(w))) return;   // ONLY="words|other words" runs only those steps
   try { await fn(); console.log('ok   ' + name); }
-  catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 12).join('\n     ')); }
+  catch (e) {
+    failed++;
+    console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 12).join('\n     '));
+    await explain();
+  }
   finally { await Promise.all(contexts.map((c) => c.close().catch(() => {}))); contexts = []; }
 };
+// After a failure: what each open page looked like, printed in the log (GitHub may have no room
+// to keep screenshots, and a log line is enough to see what went wrong).
+async function explain() {
+  for (const c of contexts) {
+    for (const p of c.pages()) {
+      const s = await p.evaluate(() => {
+        const q = (sel) => document.querySelector(sel);
+        return {
+          url: location.pathname + location.search,
+          dialogs: [...document.querySelectorAll('dialog[open]')].map((d) => d.id),
+          envelope: q('#rv-env') ? { hidden: q('#rv-env').hidden, opening: q('#rv-env').dataset.opening || null } : null,
+          letterHidden: q('#rv-sheet') ? q('#rv-sheet').hidden : null,
+          toast: q('#toast') ? q('#toast').textContent : null,
+          lock: q('#lockStatus') ? q('#lockStatus').textContent : null,
+          offlineHelper: !!(navigator.serviceWorker && navigator.serviceWorker.controller)
+        };
+      }).catch((x) => ({ error: String(x.message).slice(0, 120) }));
+      console.log('     page: ' + JSON.stringify(s));
+    }
+  }
+}
+
 const newPage = async (viewport = { width: 1280, height: 900 }, ctx = null) => {
   ctx = ctx || await browser.newContext({ viewport });
   if (!contexts.includes(ctx)) contexts.push(ctx);
