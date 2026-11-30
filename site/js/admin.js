@@ -25,8 +25,9 @@ async function rememberAdmin(K, pin) {
   try { localStorage.setItem(ADMIN_BOX, JSON.stringify(await packAdminKey(K, pin))); } catch (e) { /* storage blocked */ }
 }
 
-const show = (id) => ['v-setup', 'v-login', 'v-panel'].forEach((v) => { $('#' + v).hidden = v !== id; });
+const show = (id) => ['v-setup', 'v-login', 'v-panel', 'v-error'].forEach((v) => { $('#' + v).hidden = v !== id; });
 const today = () => dayIndex(now(), CONFIG.tz);
+let shownDay = null;     // the day the PIN on screen is for
 
 function download(name, obj) {
   const blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
@@ -46,6 +47,37 @@ async function fetchJSON(path) {
   } catch (e) { return null; }
 }
 
+// The vault file, told apart from "the network hiccuped". Only a real 404 means "no vault
+// yet" (the setup form). Making a NEW vault by mistake would orphan every letter edit and
+// synced item, because they are locked with the old vault's key.
+//   { vault }  found     { missing: true }  really not there     { error: true }  could not tell
+async function fetchVault() {
+  try {
+    const r = await fetch('data/vault.json', { cache: 'no-cache' });
+    if (r.status === 404) return { missing: true };
+    if (!r.ok) return { error: true };
+    const v = await r.json();
+    if (!v || typeof v.salt !== 'string' || typeof v.ct !== 'string') return { error: true };
+    return { vault: v };
+  } catch (e) { return { error: true }; }
+}
+
+// After the admin proved who they are: build the panel. If that breaks, say so honestly
+// (it is not a wrong PIN, and must not count as one).
+async function finishLogin() {
+  try {
+    await enterPanel();
+    return true;
+  } catch (err) {
+    keys = null;
+    clearInterval(timer);
+    show('v-login');
+    $('#login-msg').textContent = 'That PIN was right, but the admin page hit a problem while loading (' +
+      (err && err.message || err) + '). Reload the page and try again.';
+    return false;
+  }
+}
+
 /* ---------- setup and login ---------- */
 
 $('#setup-form').addEventListener('submit', async (e) => {
@@ -60,8 +92,7 @@ $('#setup-form').addEventListener('submit', async (e) => {
   await rememberAdmin(made.K, a);
   $('#setup-pin').value = $('#setup-pin2').value = '';
   msg.textContent = '';
-  await enterPanel();
-  toast('Vault created. Seal the letters next.');
+  if (await finishLogin()) toast('Vault created. Seal the letters next.');
 });
 
 $('#login-form').addEventListener('submit', async (e) => {
@@ -71,17 +102,20 @@ $('#login-form').addEventListener('submit', async (e) => {
   if (wait) { msg.textContent = 'Too many tries. Please wait ' + waitText(wait) + '.'; return; }
   btn.disabled = true;
   msg.textContent = 'Checking…';
-  try {
-    const pin = $('#login-pin').value;
-    keys = await openVault(pin, vault);
+  const pin = $('#login-pin').value;
+  let opened = null;
+  try { opened = await openVault(pin, vault); }          // only THIS failing means a wrong PIN
+  catch (err) {
+    const left = miss(TRIES);
+    msg.textContent = left > 0 ? 'That is not the admin PIN. ' + left + ' tries left.' : 'Too many tries. Please wait ' + waitText(waitLeft(TRIES)) + '.';
+  }
+  if (opened) {
+    keys = opened;
     await rememberAdmin(keys.K, pin);
     clear(TRIES);
     $('#login-pin').value = '';
     msg.textContent = '';
-    await enterPanel();
-  } catch (err) {
-    const left = miss(TRIES);
-    msg.textContent = left > 0 ? 'That is not the admin PIN. ' + left + ' tries left.' : 'Too many tries. Please wait ' + waitText(waitLeft(TRIES)) + '.';
+    await finishLogin();
   }
   btn.disabled = false;
 });
@@ -102,16 +136,24 @@ async function enterPanel() {
 }
 
 async function drawPin() {
-  $('#todayPin').textContent = await pinForDay(keys.S, today());
+  const d = today();
+  shownDay = d;                    // set first, so tick() below does not start another draw
+  $('#todayPin').textContent = await pinForDay(keys.S, d);
   tick();
 }
 
 function tick() {
+  if (!keys) return;
   const s = secondsUntilNextDay(now(), CONFIG.tz);
   const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
   $('#pinCountdown').textContent = 'Changes in ' + h + 'h ' + String(m).padStart(2, '0') + 'm ' + String(sec).padStart(2, '0') + 's (midnight, ' + CONFIG.tz.replace('_', ' ') + ').';
-  if (s >= 86399) drawPin();      // a new day began
+  // A new day began. Compare days instead of watching for one particular second: browsers
+  // slow the timers of background tabs, so that one second is usually missed.
+  if (today() !== shownDay) { $('#tomorrowPin').textContent = ''; drawPin(); }
 }
+
+// Coming back to a tab that sat in the background: catch up at once.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 
 $('#copyPin').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('#todayPin').textContent); toast('Copied.'); }
@@ -147,16 +189,21 @@ $('#sealGo').addEventListener('click', async () => {
   $('#sealGo').disabled = true;
   bar.hidden = false; bar.value = 0;
   msg.textContent = 'Sealing. This takes a minute; please keep this page open.';
-  sealedOut = await sealLetters({
-    S: keys.S, K: keys.K, plain, startDay: today(), count, tz: CONFIG.tz,
-    hello: 'My dearest ' + CONFIG.recipient + ',', signoff: 'Forever yours,\n' + CONFIG.from,
-    onProgress: (done, total) => { bar.value = Math.round(done / total * 100); }
-  });
-  bar.hidden = true;
-  $('#sealGo').disabled = false;
-  $('#sealOut').hidden = false;
-  msg.textContent = 'Sealed ' + plain.length + ' letters for ' + count + ' days. Download both files below.';
-  await startStudio(keys.K, sealedOut, decor);
+  try {
+    sealedOut = await sealLetters({
+      S: keys.S, K: keys.K, plain, startDay: today(), count, tz: CONFIG.tz,
+      hello: 'My dearest ' + CONFIG.recipient + ',', signoff: 'Forever yours,\n' + CONFIG.from,
+      onProgress: (done, total) => { bar.value = Math.round(done / total * 100); }
+    });
+    $('#sealOut').hidden = false;
+    msg.textContent = 'Sealed ' + plain.length + ' letters for ' + count + ' days. Download both files below.';
+    await startStudio(keys.K, sealedOut, decor);
+  } catch (err) {
+    msg.textContent = 'Sealing did not finish (' + (err && err.message || err) + '). Nothing was changed. Press "Seal letters" to try again.';
+  } finally {                       // the button and the bar always come back
+    bar.hidden = true;
+    $('#sealGo').disabled = false;
+  }
 });
 
 $('#dlSealed').addEventListener('click', () => sealedOut && download('letters.sealed.json', sealedOut));
@@ -187,10 +234,17 @@ $('#logout').addEventListener('click', () => {
 
 /* ---------- start ---------- */
 
+async function findVault() {
+  const [found, d] = await Promise.all([fetchVault(), fetchJSON('data/decor.json')]);
+  decor = d || {};
+  vault = found.vault || null;
+  show(found.error ? 'v-error' : vault ? 'v-login' : 'v-setup');
+}
+
+$('#retry-vault').addEventListener('click', findVault);
+
 (async function boot() {
-  [vault, decor] = await Promise.all([fetchJSON('data/vault.json'), fetchJSON('data/decor.json')]);
-  decor = decor || {};
-  show(vault ? 'v-login' : 'v-setup');
+  await findVault();
   await load();             // this browser's copy of the book (the published edits live there)
   initSync();
 })();
