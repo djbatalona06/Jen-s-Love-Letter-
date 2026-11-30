@@ -5,7 +5,7 @@
 // (localStorage 'ob-admin-box'; the PIN itself is never stored). Typing the admin PIN in the
 // normal PIN box then opens the book as admin, in any tab.
 import { $, openDialog, toast } from './util.js';
-import { unlockWithPin, openAdminKey, dayIndex, daysLeft, unb64, b64 } from './crypto.js';
+import { unlockWithPin, openAdminKey, dayIndex, daysLeft, secondsUntilNextDay, unb64, b64 } from './crypto.js';
 import { CONFIG } from './config.js';
 import { now } from './clock.js';
 import { miss, clear, waitLeft, waitText } from './lock.js';
@@ -96,7 +96,7 @@ export function requireKey() {
       btn.disabled = true;
       msg.textContent = 'Checking…';
       const pin = input.value.trim();
-      let got = await unlockWithPin(sealed, pin, todayIndex());
+      let got = await unlockWithPin(sealed, pin, todayIndex(), 86400 - secondsUntilNextDay(now(), CONFIG.tz));
       let asAdmin = false;
       if (!got && box) {
         try { got = await openAdminKey(pin, box); asAdmin = true; } catch (e) { got = null; }

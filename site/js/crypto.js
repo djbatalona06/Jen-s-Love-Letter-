@@ -140,11 +140,17 @@ export async function sealOneLetter(K, day, L) {
   return { day, title: L.title, ...box };
 }
 
-// Try the typed PIN against today's wrap, then yesterday's (so a PIN handed out late in
-// the evening still works for a few minutes past midnight). Returns K bytes, or null.
-export async function unlockWithPin(sealed, pin, today) {
+// Yesterday's PIN keeps working for this long after midnight, so a PIN handed out late in
+// the evening does not die while it is being typed. After that only today's PIN opens.
+export const PIN_GRACE_SECONDS = 15 * 60;
+
+// Try the typed PIN against today's wrap, and in the first minutes after midnight also
+// yesterday's. secondsIntoDay = how long ago today began (leave it out for "today only").
+// Returns K bytes, or null.
+export async function unlockWithPin(sealed, pin, today, secondsIntoDay = Infinity) {
   if (!/^\d{4}$/.test(String(pin))) return null;
-  for (const d of [today, today - 1]) {
+  const days = secondsIntoDay < PIN_GRACE_SECONDS ? [today, today - 1] : [today];
+  for (const d of days) {
     const i = d - sealed.startDay;
     if (i < 0 || i >= sealed.count) continue;
     const w = sealed.wraps[i];

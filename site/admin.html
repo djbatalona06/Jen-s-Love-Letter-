@@ -49,6 +49,13 @@
       </form>
     </section>
 
+    <!-- 2b. the vault file could not be read (not the same as "no vault yet") -->
+    <section id="v-error" class="card" hidden>
+      <h2>Could not load the vault</h2>
+      <p class="note">The page could not read <code>data/vault.json</code>, maybe because the connection dropped. Nothing is wrong with your PIN or your letters. Check the internet and try again. (You are not asked to make a new vault, because a new vault would lock out every letter you have already sealed.)</p>
+      <button class="btn solid" type="button" id="retry-vault">Try again</button>
+    </section>
+
     <!-- 3. the panel -->
     <section id="v-panel" hidden>
       <div class="card">

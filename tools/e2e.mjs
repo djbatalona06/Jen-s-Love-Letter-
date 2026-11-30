@@ -48,6 +48,7 @@ const wrongPin = String((Number(todayPin) + 1) % 10000).padStart(4, '0');
 const MIME = { '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.png': 'image/png' };
 let serveFixtures = true;
 let serverDown = false;                             // true = like having no internet at all
+let vaultStatus = 0;                                // e.g. 503 = the vault file fails to load (a server hiccup)
 const syncStore = memoryStore();
 const server = http.createServer(async (req, res) => {
   if (serverDown) { req.socket.destroy(); return; }
@@ -60,6 +61,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('content-type', 'application/json');
     return res.end(await r.text());
   }
+  if (url.pathname === '/data/vault.json' && vaultStatus) { res.statusCode = vaultStatus; return res.end('server trouble'); }
   if (url.pathname === '/data/vault.json' && serveFixtures) { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(vault)); }
   if (url.pathname === '/data/letters.sealed.json' && serveFixtures) { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(sealed)); }
   // "No vault yet" must mean no vault, even though the real one is committed in site/data/.
@@ -198,6 +200,36 @@ await step('first run: with no vault the admin page offers the setup form', asyn
     await page.click('#setup-form button');
     assert.match(await page.locator('#setup-msg').innerText(), /do not match/);
   } finally { serveFixtures = true; }             // never leave the test vault switched off
+});
+
+await step('a server hiccup on the vault file never offers to make a NEW vault; Try again recovers', async () => {
+  vaultStatus = 503;
+  const page = await newPage();
+  try {
+    await page.goto(base + '/admin.html');
+    await page.waitForSelector('#v-error:not([hidden])');
+    assert.ok(await page.locator('#v-setup').isHidden(), 'the setup form was offered during a server hiccup');
+    assert.ok(await page.locator('#v-login').isHidden());
+  } finally { vaultStatus = 0; }                   // the server is fine again
+  await page.click('#retry-vault');
+  await page.waitForSelector('#v-login:not([hidden])');
+  assert.ok(await page.locator('#v-error').isHidden());
+});
+
+await step('admin: the PIN on screen follows midnight, even when the tab slept through it', async () => {
+  const page = await newPage();
+  const evening = new Date('2026-12-05T04:59:20Z');            // 23:59:20 on 4 Dec in New York
+  await page.clock.install({ time: evening });
+  await page.goto(base + '/admin.html');
+  await page.fill('#login-pin', ADMIN_PIN);
+  await page.click('#login-go');
+  await page.waitForSelector('#v-panel:not([hidden])');
+  const d = dayIndex(evening, TZ);
+  await page.waitForFunction((p) => document.querySelector('#todayPin').textContent === p, await pinForDay(S, d));
+  // Background tabs get their timers late. Freeze, then jump past midnight: the timers run once, late.
+  await page.clock.pauseAt(new Date('2026-12-05T04:59:40Z'));
+  await page.clock.fastForward(60000);
+  await page.waitForFunction((p) => document.querySelector('#todayPin').textContent === p, await pinForDay(S, d + 1));
 });
 
 await step('admin seals a letters file and the download opens with a fresh PIN', async () => {
@@ -655,6 +687,33 @@ await step('the Earth: realistic look, zooming in hands over to the flat map, an
   await page.click('#toGlobe');
   await page.waitForSelector('#globe:not([hidden])');
   assert.ok(await page.locator('#map').isHidden());
+});
+
+await step('the globe stops drawing when you leave the Map tab, even if it was still loading', async () => {
+  const page = await newPage({ width: 390, height: 844 });
+  // The globe library arrives late (a slow phone), after the person has already left the Map tab.
+  await page.context().route('**/vendor/globe.gl.min.js', async (r) => { await new Promise((x) => setTimeout(x, 1500)); r.continue(); });
+  await page.addInitScript(() => {
+    window.__draws = 0;
+    for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+      for (const fn of ['drawElements', 'drawArrays']) {
+        const orig = C.prototype[fn];
+        C.prototype[fn] = function (...a) { window.__draws++; return orig.apply(this, a); };
+      }
+    }
+  });
+  await page.goto(base + '/?date=' + FAKE);
+  await page.click('.tabs.phone [data-tab=map]');
+  await page.click('.tabs.phone [data-tab=bucket]');                   // leave at once; the library is still on its way
+  await page.waitForFunction(() => window.__draws === 0 && !!window.Globe, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(2500);                                     // library has arrived by now
+  const before = await page.evaluate(() => window.__draws);
+  await page.waitForTimeout(2000);
+  const drawn = (await page.evaluate(() => window.__draws)) - before;
+  assert.equal(drawn, 0, 'the hidden globe kept drawing: ' + drawn + ' draw calls in 2 seconds');
+  // and it wakes up again when the person comes back
+  await page.click('.tabs.phone [data-tab=map]');
+  await page.waitForFunction(() => window.__draws > 0, null, { timeout: 15000 });
 });
 
 await browser.close();

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createVault, openVault, pinForDay, sealLetters, unlockWithPin, readLetter,
+  createVault, openVault, pinForDay, sealLetters, unlockWithPin, readLetter, PIN_GRACE_SECONDS,
   dayIndex, secondsUntilNextDay, daysLeft, isValidAdminPin
 } from '../site/js/crypto.js';
 
@@ -55,13 +55,17 @@ test('sealed letters: right PIN opens them, wrong PIN does not', async () => {
   assert.equal(await unlockWithPin(sealed, 'abcd', today), null);
 });
 
-test("yesterday's PIN still works (midnight grace), two days ago does not", async () => {
+test("yesterday's PIN works only for a few minutes after midnight, two days ago never", async () => {
   const { S, K } = await createVault('424242', ITER);
   const start = 20000;
   const sealed = await sealLetters({ S, K, plain, startDay: start, count: 10, iter: ITER, tz: TZ });
   const p3 = await pinForDay(S, start + 3);
-  assert.deepEqual(await unlockWithPin(sealed, p3, start + 4), K);
-  assert.equal(await unlockWithPin(sealed, p3, start + 5), null);
+  assert.deepEqual(await unlockWithPin(sealed, p3, start + 4, 60), K);                          // 00:01: grace
+  assert.equal(await unlockWithPin(sealed, p3, start + 4, PIN_GRACE_SECONDS + 1), null);         // later that day: no
+  assert.equal(await unlockWithPin(sealed, p3, start + 4), null);                                // time unknown: no
+  assert.equal(await unlockWithPin(sealed, p3, start + 5, 60), null);                            // two days old: never
+  const p4 = await pinForDay(S, start + 4);
+  assert.deepEqual(await unlockWithPin(sealed, p4, start + 4, 80000), K);                        // today's own PIN, any time
 });
 
 test('outside the sealed window nothing opens, and daysLeft counts down', async () => {
