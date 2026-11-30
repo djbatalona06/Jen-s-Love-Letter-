@@ -14,6 +14,7 @@ let el = null;
 let loading = null;
 let handlers = {};
 let rings = [];
+let wanted = false;              // true while the globe is the thing on screen (see showGlobe)
 let closeArmed = true;           // one hand-over per zoom-in; armed again after zooming back out
 const CLOSE_UP = 0.3;            // altitude (in Earth radii above the ground) that hands over to the flat map
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -111,6 +112,7 @@ async function makeRealistic() {
 // h.onCloseUp({lat,lng,altitude}) when someone zooms in close.
 export async function showGlobe(box, pins, h) {
   handlers = h;
+  wanted = true;
   await loadLib();
   if (!g) {
     el = box;
@@ -146,6 +148,10 @@ export async function showGlobe(box, pins, h) {
     g.pointOfView({ lat: 22, lng: sun.lng - 25, altitude: 2.3 }, 0);
     setInterval(aimSun, 60000);
   }
+  // The big library takes a while on a slow phone. If the person already left (another tab,
+  // or the flat map) while it loaded, keep the globe built but asleep: a hidden globe that
+  // keeps drawing 60 times a second only drains the battery.
+  if (!wanted) { g.pauseAnimation(); return; }
   resumeGlobe();
   resizeGlobe();
   drawGlobe(pins);
@@ -191,5 +197,5 @@ export function resizeGlobe() {
 }
 
 // No drawing while the globe is out of sight: saves the phone's battery.
-export function pauseGlobe() { if (g) g.pauseAnimation(); }
+export function pauseGlobe() { wanted = false; if (g) g.pauseAnimation(); }
 function resumeGlobe() { if (g) g.resumeAnimation(); }
